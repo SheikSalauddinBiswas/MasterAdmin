@@ -270,13 +270,21 @@ export function createMasterAdminHandler({ env, getSql }) {
       /* ----- shop-facing actions (per-shop secret) ----- */
       if (SHOP_ACTIONS.includes(action)) {
         if (setupNeeded) return send(503, { ok: false, error: "master_not_set_up" });
-        const shopId = clean(body.shopId, 20);
-        if (!validShopId(shopId)) return send(400, { error: "invalid_shop_id" });
+        /* Identify the shop by its per-shop secret. A brand-new
+           device may not have cached shop state (hence no shopId)
+           yet, so shopId is optional here; when the client does
+           supply one it must belong to the shop the secret identifies. */
+        const suppliedShopId = clean(body.shopId, 20);
         const { state, save } = await loadState();
-        const shop = state.shops.find(s => s.id === shopId);
         const secret = req.headers && req.headers["x-masterkhata-shop-secret"];
-        if (!shop || typeof secret !== "string" || !secret ||
-            !safeEq(sha256(secret), shop.secretHash || ""))
+        const secretHash = typeof secret === "string" && secret ? sha256(secret) : "";
+        let shop = null;
+        if (secretHash) {
+          for (const candidate of state.shops) {
+            if (safeEq(secretHash, candidate.secretHash || "")) shop = candidate;
+          }
+        }
+        if (!shop || (suppliedShopId && suppliedShopId !== shop.id))
           return send(401, { ok: false, error: "unauthorized" });
 
         if (action === "heartbeat") {
@@ -290,7 +298,7 @@ export function createMasterAdminHandler({ env, getSql }) {
               queueCommand(state, shop.id, { type: "set-status", statusValue: shop.status });
           }
           await save();
-          return send(200, { ok: true, suspended: !!shop.suspended, status: shop.status });
+          return send(200, { ok: true, shopId: shop.id, suspended: !!shop.suspended, status: shop.status });
         }
 
         if (action === "password-reset-request") {
@@ -308,7 +316,7 @@ export function createMasterAdminHandler({ env, getSql }) {
             audit(state, "reset-request", shop.name + " · " + role + " · " + username);
           }
           await save();
-          return send(200, { ok: true, requestId: reqRow.id });
+          return send(200, { ok: true, shopId: shop.id, requestId: reqRow.id });
         }
 
         if (action === "device-auth-request" || action === "device-auth-status") {
@@ -326,7 +334,7 @@ export function createMasterAdminHandler({ env, getSql }) {
           if (!dev) {
             if (action === "device-auth-status") {
               await save();
-              return send(200, { ok: true, status: "unknown" });
+              return send(200, { ok: true, shopId: shop.id, status: "unknown" });
             }
             dev = { id: uid("dev_"), shopId: shop.id, role, username, deviceId,
               label, status: "pending", ver: 1, requestedAt: nowIso(),
@@ -352,12 +360,12 @@ export function createMasterAdminHandler({ env, getSql }) {
           await save();
           if (dev.status === "approved") {
             if (!shop.signingKey)
-              return send(200, { ok: true, status: "approved", deviceToken: "",
+              return send(200, { ok: true, shopId: shop.id, status: "approved", deviceToken: "",
                 note: "rotate_secret_for_device_auth" });
-            return send(200, { ok: true, status: "approved",
+            return send(200, { ok: true, shopId: shop.id, status: "approved",
               deviceToken: issueDeviceToken(shop, dev) });
           }
-          return send(200, { ok: true, status: dev.status });
+          return send(200, { ok: true, shopId: shop.id, status: dev.status });
         }
 
         if (action === "backup-request" || action === "backup-status" ||
@@ -402,8 +410,8 @@ export function createMasterAdminHandler({ env, getSql }) {
               shop.name + " · " + role + " · " + username);
           }
           await save();
-          if (!row) return send(200, { ok: true, status: "unknown" });
-          return send(200, { ok: true, status: row.status,
+          if (!row) return send(200, { ok: true, shopId: shop.id, status: "unknown" });
+          return send(200, { ok: true, shopId: shop.id, status: row.status,
             requestId: row.id, expiresAt: row.expiresAt || "" });
         }
 
@@ -432,7 +440,7 @@ export function createMasterAdminHandler({ env, getSql }) {
           if ("temporaryPassword" in c) c.temporaryPassword = "";
         }
         await save();
-        return send(200, { ok: true, suspended: !!shop.suspended,
+        return send(200, { ok: true, shopId: shop.id, suspended: !!shop.suspended,
           status: shop.status, commands });
       }
 

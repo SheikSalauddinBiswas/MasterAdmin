@@ -85,7 +85,12 @@ client software-এর মতোই simple। Shop secret আর temporary passw
 
 Staff/admin নতুন phone থেকে login করলে shop software
 `device-auth-request` পাঠায় — dashboard-এর **Device requests** tab-এ
-pending দেখাবে (shop, role/username, device label, সময়)। **Accept**
+pending দেখাবে (shop, role/username, device label, সময়)। নতুন device-এ
+cached shop state/Shop ID না থাকলেও চলবে: shop-facing API
+(`device-auth-request/status`, backup, heartbeat, password reset,
+command poll) per-shop secret-এর hash দিয়ে shop identify করে;
+client Shop ID পাঠালে সেটা ওই shop-এরই হতে হবে, না হলে 401।
+**Accept**
 করলে ওই device-এর জন্য signed token (`v1.<payload>.<HMAC>`, ৩০ দিন)
 issue হয়, shop পরের status poll-এ token পেয়ে auto-set করে নেয় —
 আলাদা API key type করতে হয় না।
