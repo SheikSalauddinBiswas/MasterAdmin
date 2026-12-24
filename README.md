@@ -108,3 +108,28 @@ issue হয়, shop পরের status poll-এ token পেয়ে auto-se
 - ⚠️ **আগে তৈরি করা shop**-এ signing key নেই — device authorization
   চালু করতে ওই shop-এর **secret একবার rotate** করে client env-এ
   নতুন secret বসাতে হবে (dashboard-এ warning দেখাবে)।
+
+## Revoked device আবার allow, mode, backup request, pulse check
+
+- **Revoked/rejected device আবার login করলে** shop software নতুন
+  `device-auth-request` পাঠায় — dashboard-এ আবার **pending** দেখাবে,
+  md **Accept/Reject** করতে পারবেন। Device card আর shop card-এর device
+  list-এ revoked/rejected device-এর পাশে **Re-allow** button-ও আছে।
+  শুধু status poll-এ revoked device নিজে থেকে pending হয় না।
+- **Mode (Demo / Testing / Production) শুধু Master Admin থেকে** বদলানো
+  যাবে — shop software থেকে বদলানো যাবে না। Shop-এর mode drift হলে
+  heartbeat-এই master-এর mode correction command queue হয় (shop card-এ
+  এই note-টা দেখাবেও)।
+- **Backup request:** client backup চাইলে `backup-request` আসে —
+  dashboard-এর **Backup requests** tab-এ pending দেখাবে (badge সহ)।
+  **Accept** করলে **একবারের approval, ৩০ মিনিট মেয়াদ**: client
+  `backup-status`-এ approved পেয়ে একটা backup download করে
+  `backup-used` পাঠালে approval শেষ; মেয়াদ পেরোলে expired।
+  Reject-ও করা যাবে। একই shop+role+username+device-এর pending/approved
+  request dedupe হয়।
+- **Breathing pulse + Check connection:** প্রত্যেক shop-এ pulsing dot —
+  সবুজ **Alive** (১০ মিনিটের মধ্যে heartbeat), amber **Stale**
+  (২৪ ঘণ্টার মধ্যে), লাল **Offline**। **Check connection** button-এ
+  server থেকে shop site আর `/api/state?ping=1` ping হয় (কোনো secret
+  পাঠানো হয় না) — Link OK/সমস্যা, Server OK/সমস্যা, response time আর
+  Last active দেখাবে।

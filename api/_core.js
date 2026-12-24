@@ -21,7 +21,9 @@ import crypto from "node:crypto";
 export const MASTER_VERSION = "1.0.0"; // 1.<major>.<minor> rule, same as client
 const STATUSES = ["demo", "testing", "production"];
 const SHOP_ACTIONS = ["heartbeat", "password-reset-request", "poll-commands",
-  "device-auth-request", "device-auth-status"];
+  "device-auth-request", "device-auth-status",
+  "backup-request", "backup-status", "backup-used"];
+const BACKUP_APPROVAL_MS = 30 * 60 * 1000; // one-time, 30 minutes
 const MAX_BODY_BYTES = 32 * 1024;
 const SESSION_MS = 12 * 60 * 60 * 1000;
 
@@ -80,7 +82,7 @@ function generateTempPassword() {
 }
 
 /* ---------- state ---------- */
-function emptyState() { return { shops: [], requests: [], commands: [], audit: [], devices: [] }; }
+function emptyState() { return { shops: [], requests: [], commands: [], audit: [], devices: [], backupRequests: [] }; }
 function demoState() {
   const today = new Date();
   const d = off => {
@@ -111,12 +113,17 @@ function demoState() {
     { id: uid("req_"), shopId: st.shops[0].id, role: "user", username: "Demo Staff",
       status: "pending", createdAt: nowIso(), resolvedAt: "", demo: true }
   ];
+  st.backupRequests = [
+    { id: uid("bak_"), shopId: st.shops[0].id, role: "admin", username: "Admin",
+      deviceId: "demo-device-1", status: "pending", createdAt: nowIso(),
+      resolvedAt: "", expiresAt: "", usedAt: "", demo: true }
+  ];
   return st;
 }
 function normaliseState(raw) {
   const st = emptyState();
   if (!isObj(raw)) return st;
-  for (const k of ["shops", "requests", "commands", "audit", "devices"])
+  for (const k of ["shops", "requests", "commands", "audit", "devices", "backupRequests"])
     if (Array.isArray(raw[k])) st[k] = raw[k].filter(isObj);
   return st;
 }
@@ -168,6 +175,7 @@ const publicShop = s => ({
   version: s.version || "", lastPaymentDate: s.lastPaymentDate || "",
   nextPaymentDate: s.nextPaymentDate || "", lastActiveAt: s.lastActiveAt || "",
   suspended: !!s.suspended, demo: !!s.demo, createdAt: s.createdAt || "",
+  lastCheckedAt: s.lastCheckedAt || "", lastCheckOk: !!s.lastCheckOk,
   deviceAuthReady: !!s.signingKey
 });
 const publicDevice = d => ({
@@ -175,6 +183,12 @@ const publicDevice = d => ({
   deviceId: d.deviceId, label: d.label || "", status: d.status, ver: d.ver,
   requestedAt: d.requestedAt || "", approvedAt: d.approvedAt || "",
   lastSeen: d.lastSeen || "", demo: !!d.demo
+});
+const publicBackup = b => ({
+  id: b.id, shopId: b.shopId, role: b.role, username: b.username,
+  deviceId: b.deviceId, status: b.status, createdAt: b.createdAt || "",
+  resolvedAt: b.resolvedAt || "", expiresAt: b.expiresAt || "",
+  usedAt: b.usedAt || "", demo: !!b.demo
 });
 const publicCommand = c => ({
   id: c.id, shopId: c.shopId, type: c.type, status: c.status,
@@ -323,11 +337,16 @@ export function createMasterAdminHandler({ env, getSql }) {
           } else {
             dev.lastSeen = nowIso();
             if (label) dev.label = label;
-            /* A rejected device asking again goes back to pending so
-               md can reconsider; revoked (replaced) stays revoked
-               until md approves it in the dashboard. */
-            if (action === "device-auth-request" && dev.status === "rejected") {
+            /* A revoked or rejected device logging in again sends a
+               FRESH authorization request (md spec): it goes back to
+               pending so md can Accept/Reject again in the dashboard.
+               Status polls alone never resurrect it. */
+            if (action === "device-auth-request" &&
+                (dev.status === "rejected" || dev.status === "revoked")) {
               dev.status = "pending"; dev.requestedAt = nowIso();
+              audit(state, "device-re-request",
+                shop.name + " · " + role + " · " + username + " · " +
+                (label || deviceId));
             }
           }
           await save();
@@ -339,6 +358,53 @@ export function createMasterAdminHandler({ env, getSql }) {
               deviceToken: issueDeviceToken(shop, dev) });
           }
           return send(200, { ok: true, status: dev.status });
+        }
+
+        if (action === "backup-request" || action === "backup-status" ||
+            action === "backup-used") {
+          const role = body.role === "user" ? "user" : body.role === "admin" ? "admin" : "";
+          if (!role) return send(400, { error: "invalid_role" });
+          const username = clean(body.username, 80) || (role === "admin" ? "Admin" : "");
+          if (!username) return send(400, { error: "username_required" });
+          const deviceId = clean(body.deviceId, 80);
+          if (!deviceId) return send(400, { error: "device_id_required" });
+          shop.lastActiveAt = nowIso();
+          if (!Array.isArray(state.backupRequests)) state.backupRequests = [];
+          const same = b => b.shopId === shop.id && b.role === role &&
+            b.username === username && b.deviceId === deviceId;
+          const expire = b => {
+            if (b && b.status === "approved" && b.expiresAt &&
+                Date.parse(b.expiresAt) <= Date.now()) {
+              b.status = "expired"; b.resolvedAt = nowIso();
+            }
+            return b;
+          };
+          let row = state.backupRequests.find(b => same(b) &&
+            (b.status === "pending" || b.status === "approved"));
+          expire(row);
+          if (row && row.status === "expired") row = null;
+          if (action === "backup-request" && !row) {
+            row = { id: uid("bak_"), shopId: shop.id, role, username, deviceId,
+              status: "pending", createdAt: nowIso(), resolvedAt: "",
+              expiresAt: "", usedAt: "" };
+            state.backupRequests.unshift(row);
+            audit(state, "backup-request",
+              shop.name + " · " + role + " · " + username);
+          }
+          if (!row) {
+            /* Latest resolved row explains status polls / used calls. */
+            row = state.backupRequests.find(same) || null;
+            expire(row);
+          }
+          if (action === "backup-used" && row && row.status === "approved") {
+            row.status = "used"; row.usedAt = nowIso(); row.resolvedAt = nowIso();
+            audit(state, "backup-used",
+              shop.name + " · " + role + " · " + username);
+          }
+          await save();
+          if (!row) return send(200, { ok: true, status: "unknown" });
+          return send(200, { ok: true, status: row.status,
+            requestId: row.id, expiresAt: row.expiresAt || "" });
         }
 
         /* poll-commands */
@@ -382,8 +448,58 @@ export function createMasterAdminHandler({ env, getSql }) {
           shops: state.shops.map(publicShop),
           requests: state.requests.slice(0, 100),
           devices: (state.devices || []).slice(0, 200).map(publicDevice),
+          backupRequests: (state.backupRequests || []).slice(0, 100).map(publicBackup),
           commands: state.commands.slice(-50).map(publicCommand),
           audit: state.audit.slice(0, 50) });
+      }
+
+      if (action === "check-shop") {
+        /* Breathing/pulse check: ping the shop site + its server
+           (/api/state?ping=1) from here, no secret sent or leaked. */
+        const shop = shopById(clean(body.shopId, 20));
+        if (!shop) return send(404, { error: "shop_not_found" });
+        let base = clean(shop.siteUrl, 200);
+        if (base && !/^https?:\/\//i.test(base)) base = "https://" + base;
+        let origin = "";
+        try {
+          const u = new URL(base);
+          if (!/^https?:$/.test(u.protocol)) throw new Error("proto");
+          const host = u.hostname.toLowerCase();
+          if (host === "localhost" || host.endsWith(".local") ||
+              /^\d+\.\d+\.\d+\.\d+$/.test(host) || host.includes(":"))
+            throw new Error("private_host");
+          origin = u.origin;
+        } catch (e) {
+          return send(200, { ok: true, shopId: shop.id, linkOk: false,
+            serverOk: false, error: "invalid_site_url",
+            lastActiveAt: shop.lastActiveAt || "", checkedAt: nowIso() });
+        }
+        const ping = async url => {
+          const started = Date.now();
+          try {
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 6000);
+            const r = await fetch(url, { method: "GET", redirect: "follow",
+              signal: ctrl.signal, headers: { "user-agent": "MasterKhata-MasterAdmin-check" } });
+            clearTimeout(timer);
+            try { await r.text(); } catch (e) { /* body not needed */ }
+            return { ok: r.status >= 200 && r.status < 400,
+              status: r.status, ms: Date.now() - started };
+          } catch (e) {
+            return { ok: false, status: 0, ms: Date.now() - started };
+          }
+        };
+        const [site, apiPing] = await Promise.all([
+          ping(origin + "/"), ping(origin + "/api/state?ping=1")]);
+        shop.lastCheckedAt = nowIso();
+        shop.lastCheckOk = !!(site.ok && apiPing.ok);
+        audit(state, "check-shop", shop.name + " · link " +
+          (site.ok ? "ok" : "fail") + " · server " + (apiPing.ok ? "ok" : "fail"));
+        await save();
+        return send(200, { ok: true, shopId: shop.id,
+          linkOk: site.ok, linkStatus: site.status, linkMs: site.ms,
+          serverOk: apiPing.ok, serverStatus: apiPing.status, serverMs: apiPing.ms,
+          lastActiveAt: shop.lastActiveAt || "", checkedAt: shop.lastCheckedAt });
       }
 
       if (action === "add-shop") {
@@ -469,6 +585,7 @@ export function createMasterAdminHandler({ env, getSql }) {
         state.requests = state.requests.filter(r => r.shopId !== id);
         state.commands = state.commands.filter(c => c.shopId !== id);
         state.devices = (state.devices || []).filter(d => d.shopId !== id);
+        state.backupRequests = (state.backupRequests || []).filter(b => b.shopId !== id);
         audit(state, "delete-shop", shop.name + " · " + id);
         await save();
         return send(200, { ok: true });
@@ -520,6 +637,29 @@ export function createMasterAdminHandler({ env, getSql }) {
         await save();
         return send(200, { ok: true,
           deviceAuthReady: !!(shop && shop.signingKey) });
+      }
+
+      if (action === "approve-backup" || action === "reject-backup") {
+        if (!Array.isArray(state.backupRequests)) state.backupRequests = [];
+        const row = state.backupRequests.find(b => b.id === clean(body.requestId, 60));
+        if (!row || row.status !== "pending")
+          return send(404, { error: "request_not_found" });
+        const shop = shopById(row.shopId);
+        row.resolvedAt = nowIso();
+        if (action === "reject-backup") {
+          row.status = "rejected"; row.expiresAt = "";
+          audit(state, "backup-rejected",
+            (shop ? shop.name : row.shopId) + " · " + row.username);
+        } else {
+          /* One-time approval: client may download ONE backup within
+             30 minutes; backup-used (or expiry) closes it. */
+          row.status = "approved";
+          row.expiresAt = new Date(Date.now() + BACKUP_APPROVAL_MS).toISOString();
+          audit(state, "backup-approved",
+            (shop ? shop.name : row.shopId) + " · " + row.role + " · " + row.username);
+        }
+        await save();
+        return send(200, { ok: true, status: row.status, expiresAt: row.expiresAt });
       }
 
       if (action === "approve-reset" || action === "reject-reset") {

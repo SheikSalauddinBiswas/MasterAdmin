@@ -225,3 +225,12 @@ html[data-theme="dark"] .toast{background:#e8f3f0;color:#0b1417}
 button:active .ic{transform:scale(1.18) rotate(-6deg)}
 .tab{display:inline-flex;align-items:center;gap:7px}
 .card h2,.sheet h2{display:flex;align-items:center;gap:8px}
+
+/* breathing pulse dot: green alive, amber stale, red offline */
+.pulse{display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:baseline;position:relative;flex:0 0 auto}
+.pulse::after{content:"";position:absolute;inset:-5px;border-radius:50%;opacity:.45;animation:breathe 2.2s ease-in-out infinite}
+.pulse.alive{background:var(--green)} .pulse.alive::after{background:var(--green)}
+.pulse.stale{background:var(--amber)} .pulse.stale::after{background:var(--amber);animation-duration:3.4s}
+.pulse.offline{background:var(--rose)} .pulse.offline::after{background:var(--rose);animation-duration:4.5s}
+@keyframes breathe{0%,100%{transform:scale(.55);opacity:.5}50%{transform:scale(1.15);opacity:.08}}
+@media (prefers-reduced-motion:reduce){.pulse::after{animation:none}}

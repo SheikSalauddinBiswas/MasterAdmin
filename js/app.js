@@ -60,6 +60,19 @@ const STR = {
     adminDeviceNote: "Admin can keep 2 authorized devices. Accepting a 3rd phone revokes the oldest one.",
     staffDeviceNote: "Staff can keep 1 authorized device. Accepting a new phone revokes the previous phone.",
     approvedCount: "approved",
+    reAllowDevice: "Re-allow device",
+    modeOnlyMaster: "Demo / Testing / Production can only be changed from Master Admin — the shop software cannot change it.",
+    backups: "Backup requests", pendingBackup: "Pending backup",
+    backupReqTitle: "Pending backup requests", noBackupReq: "No pending backup requests",
+    noBackups: "No backup requests yet",
+    acceptBackup: "Accept backup", rejectBackup: "Reject",
+    backupNote: "Accepting allows ONE backup download within 30 minutes.",
+    used: "Used", expired: "Expired", backupExpires: "Approval expires",
+    alive: "Alive", stale: "Stale", offline: "Offline",
+    checkConnection: "Check connection", checking: "Checking…",
+    linkOk: "Link OK", linkFail: "Link problem",
+    serverOk: "Server OK", serverFail: "Server problem",
+    checkedAt: "Checked", invalidSiteUrl: "Site URL is not valid",
     addShopTitle: "Add client shop", editShopTitle: "Edit shop",
     nameRequired: "Shop name is required",
     setupSteps: [
@@ -124,6 +137,19 @@ const STR = {
     adminDeviceNote: "Admin ২টি authorized device রাখতে পারবেন। ৩য় phone accept করলে সবচেয়ে পুরনোটার authorization চলে যাবে।",
     staffDeviceNote: "Staff ১টি authorized device রাখতে পারবে। নতুন phone accept করলে আগের phone-এর authorization চলে যাবে।",
     approvedCount: "approved",
+    reAllowDevice: "Device আবার allow করুন",
+    modeOnlyMaster: "Demo / Testing / Production শুধু Master Admin থেকে বদলানো যাবে — shop software থেকে বদলানো যাবে না।",
+    backups: "Backup request", pendingBackup: "Pending backup",
+    backupReqTitle: "Pending backup request", noBackupReq: "Pending backup request নেই",
+    noBackups: "এখনো backup request নেই",
+    acceptBackup: "Backup accept করুন", rejectBackup: "Reject",
+    backupNote: "Accept করলে ৩০ মিনিটের মধ্যে একবার backup download করতে পারবে।",
+    used: "Used", expired: "Expired", backupExpires: "Approval-এর মেয়াদ শেষ",
+    alive: "Alive", stale: "Stale", offline: "Offline",
+    checkConnection: "Connection check করুন", checking: "Check হচ্ছে…",
+    linkOk: "Link ঠিক আছে", linkFail: "Link-এ সমস্যা",
+    serverOk: "Server ঠিক আছে", serverFail: "Server-এ সমস্যা",
+    checkedAt: "Check করা হয়েছে", invalidSiteUrl: "Site URL ঠিক নেই",
     addShopTitle: "Client shop যোগ করুন", editShopTitle: "Shop edit",
     nameRequired: "Shop-এর নাম দিতেই হবে",
     setupSteps: [
@@ -143,6 +169,8 @@ let view = "dashboard"; // dashboard | shops | requests | settings
 let screen = "loading"; // loading | setup | login | app | demo
 let data = null;        // dashboard payload
 let searchQ = "";
+let checkResults = {}; // shopId -> last check-shop result
+let checkingShop = "";
 
 /* Inline SVG line icons (Lucide-style, same as MasterKhata client) —
    no emoji/tofu glyphs anywhere in the UI. */
@@ -166,7 +194,8 @@ const ICONS = {
   link:'<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 1 0-6.4-6.4l-1.5 1.5"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 1 0 6.4 6.4l1.5-1.5"/>',
   refresh:'<path d="M20.5 12a8.5 8.5 0 1 1-2.5-6"/><path d="M20.5 3.5v5h-5"/>',
   phone:'<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
-  copy:'<rect x="9" y="9" width="11.5" height="11.5" rx="2.5"/><path d="M5.5 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v.5"/>'
+  copy:'<rect x="9" y="9" width="11.5" height="11.5" rx="2.5"/><path d="M5.5 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v.5"/>',
+  download:'<path d="M12 3.5v11M7.5 10.5 12 15l4.5-4.5M4 19.5h16"/>'
 };
 function icon(name, cls) {
   return '<svg class="ic ' + (cls || "") + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || ICONS.info) + '</svg>';
@@ -223,6 +252,10 @@ function demoData() {
       username: "Demo Staff", deviceId: "demo-device-1", label: "Demo phone",
       status: "pending", ver: 1, requestedAt: new Date().toISOString(),
       approvedAt: "", lastSeen: new Date().toISOString(), demo: true }],
+    backupRequests: [{ id: "bak_demo", shopId: shops[0].id, role: "admin",
+      username: "Admin", deviceId: "demo-device-1", status: "pending",
+      createdAt: new Date().toISOString(), resolvedAt: "", expiresAt: "",
+      usedAt: "", demo: true }],
     commands: [], audit: [] };
 }
 
@@ -329,15 +362,29 @@ function counts() {
     testing: shops.filter(s => s.status === "testing").length,
     production: shops.filter(s => s.status === "production").length,
     pending: pending.length, dueSoon, overdue,
-    pendingDevices: (data.devices || []).filter(d => d.status === "pending").length };
+    pendingDevices: (data.devices || []).filter(d => d.status === "pending").length,
+    pendingBackup: (data.backupRequests || []).filter(b => b.status === "pending").length };
 }
+function pulseState(s) {
+  const tms = s.lastActiveAt ? Date.parse(s.lastActiveAt) : NaN;
+  if (!tms || isNaN(tms)) return "offline";
+  const age = Date.now() - tms;
+  if (age <= 10 * 60 * 1000) return "alive";
+  if (age <= 24 * 60 * 60 * 1000) return "stale";
+  return "offline";
+}
+const pulseDot = s => {
+  const st = pulseState(s);
+  return `<span class="pulse ${st}" title="${esc(t(st))}" aria-label="${esc(t(st))}"></span>`;
+};
 function shopCard(s, compact) {
   const mismatch = s.reportedStatus && s.reportedStatus !== s.status;
   return `<div class="card">
     <div class="shop-head">
       <div class="avatar">${esc((s.name || "?").trim()[0].toUpperCase())}</div>
       <div style="flex:1;min-width:0">
-        <div class="shop-name">${esc(s.name)}
+        <div class="shop-name">${pulseDot(s)} ${esc(s.name)}
+          <span class="badge ${pulseState(s) === "alive" ? "production" : pulseState(s) === "stale" ? "demo" : "rose"}">${esc(t(pulseState(s)))}</span>
           ${s.demo ? `<span class="badge demo">${esc(t("demoTag"))}</span>` : ""}
           ${s.suspended ? `<span class="badge rose">${esc(t("suspended"))}</span>` : ""}</div>
         <div class="shop-meta mono">${esc(s.id)}</div>
@@ -355,16 +402,25 @@ function shopCard(s, compact) {
     ${(() => { const devs = (data.devices || []).filter(d => d.shopId === s.id);
       const approvedN = devs.filter(d => d.status === "approved").length;
       return devs.length ? `<div class="sub" style="margin-top:10px">${icon("phone")} ${esc(t("deviceList"))} (${approvedN} ${esc(t("approvedCount"))} / ${devs.length}) · ${esc(t("deviceLimit"))}</div>` +
-        devs.map(d => `<div class="shop-meta">${esc(d.role === "admin" ? t("admin") : t("user"))} · ${esc(d.username)} · ${esc(d.label || d.deviceId)} · <span class="badge ${d.status === "approved" ? "production" : d.status === "pending" ? "demo" : "rose"}">${esc(t(d.status) || d.status)}</span>${d.status === "approved" ? ` <button class="btn plain small" data-act="revoke-device" data-id="${esc(d.id)}">${esc(t("revokeDevice"))}</button>` : ""}</div>`).join("")
+        devs.map(d => `<div class="shop-meta">${esc(d.role === "admin" ? t("admin") : t("user"))} · ${esc(d.username)} · ${esc(d.label || d.deviceId)} · <span class="badge ${d.status === "approved" ? "production" : d.status === "pending" ? "demo" : "rose"}">${esc(t(d.status) || d.status)}</span>${d.status === "approved" ? ` <button class="btn plain small" data-act="revoke-device" data-id="${esc(d.id)}">${esc(t("revokeDevice"))}</button>` : (d.status === "revoked" || d.status === "rejected") ? ` <button class="btn plain small" data-act="accept-device" data-id="${esc(d.id)}">${esc(t("reAllowDevice"))}</button>` : ""}</div>`).join("")
         : ""; })()}
     <div class="pills">${["demo", "testing", "production"].map(m =>
       `<button class="pill ${s.status === m ? "on-" + m : ""}"
         data-act="set-status" data-id="${esc(s.id)}" data-mode="${m}">${m[0].toUpperCase() + m.slice(1)}</button>`).join("")}
     </div>
+    <div class="sub" style="margin-top:6px">${esc(t("modeOnlyMaster"))}</div>
     <div class="toggle-row"><span>${esc(t("suspendShop"))}</span>
       <button class="toggle ${s.suspended ? "on" : ""}" data-act="toggle-suspend" data-id="${esc(s.id)}"
         aria-label="${esc(t("suspendShop"))}"><span class="knob"></span>
         <span class="t-txt">${s.suspended ? "ON" : "OFF"}</span></button></div>
+    ${(() => { const r = checkResults[s.id]; return r ? `<div class="banner ${r.linkOk && r.serverOk ? "teal" : "rose"}" style="margin-top:10px">
+      ${esc(r.error === "invalid_site_url" ? t("invalidSiteUrl")
+        : (r.linkOk ? t("linkOk") : t("linkFail")) + " (" + r.linkMs + "ms) · " +
+          (r.serverOk ? t("serverOk") : t("serverFail")) + " (" + r.serverMs + "ms)")}
+      <br>${esc(t("lastActive"))}: ${esc(fmtTime(r.lastActiveAt))} · ${esc(t("checkedAt"))}: ${esc(fmtTime(r.checkedAt))}</div>` : ""; })()}
+    <div class="row-btns">
+      <button class="btn ghost" data-act="check-shop" data-id="${esc(s.id)}" ${checkingShop === s.id ? "disabled" : ""}>${icon("refresh")} ${esc(checkingShop === s.id ? t("checking") : t("checkConnection"))}</button>
+    </div>
     <div class="row-btns">
       <button class="btn ghost" data-act="edit-shop" data-id="${esc(s.id)}">${icon("edit")} ${esc(t("edit"))}</button>
       <button class="btn danger hold" data-hold="delete-shop" data-id="${esc(s.id)}">
@@ -398,6 +454,30 @@ function deviceCard(d) {
       <button class="btn danger" data-act="reject-device" data-id="${esc(d.id)}">${icon("x")} ${esc(t("rejectDevice"))}</button>
     </div>` : d.status === "approved" ? `<div class="row-btns">
       <button class="btn danger" data-act="revoke-device" data-id="${esc(d.id)}">${icon("x")} ${esc(t("revokeDevice"))}</button>
+    </div>` : `<div class="row-btns">
+      <button class="btn" data-act="accept-device" data-id="${esc(d.id)}">${icon("check")} ${esc(t("reAllowDevice"))}</button>
+    </div>`}
+  </div>`;
+}
+function backupCard(b) {
+  const shop = shopById(b.shopId);
+  const badgeCls = b.status === "pending" ? "demo" : b.status === "approved" ? "production" : "rose";
+  return `<div class="card">
+    <div class="shop-head">
+      <div class="avatar">${icon("download")}</div>
+      <div style="flex:1;min-width:0">
+        <div class="shop-name">${esc(b.role === "admin" ? t("admin") : t("user"))} · ${esc(b.username)}
+          ${b.demo ? `<span class="badge demo">${esc(t("demoTag"))}</span>` : ""}</div>
+        <div class="shop-meta">${esc(shop ? shop.name : b.shopId)} · ${esc(fmtTime(b.createdAt))}</div>
+        ${b.status === "approved" && b.expiresAt
+          ? `<div class="shop-meta">${esc(t("backupExpires"))}: ${esc(fmtTime(b.expiresAt))}</div>` : ""}
+      </div>
+      <span class="badge ${badgeCls}">${esc(t(b.status) || b.status)}</span>
+    </div>
+    ${b.status === "pending" ? `<div class="sub" style="margin-top:8px">${esc(t("backupNote"))}</div>
+    <div class="row-btns">
+      <button class="btn" data-act="accept-backup" data-id="${esc(b.id)}">${icon("check")} ${esc(t("acceptBackup"))}</button>
+      <button class="btn danger" data-act="reject-backup" data-id="${esc(b.id)}">${icon("x")} ${esc(t("rejectBackup"))}</button>
     </div>` : ""}
   </div>`;
 }
@@ -434,6 +514,7 @@ function renderApp(app) {
       <div class="stat teal"><div class="num">${c.total}</div><div class="lbl">${esc(t("totalShops"))}</div></div>
       <div class="stat rose"><div class="num">${c.pending}</div><div class="lbl">${esc(t("pendingReset"))}</div></div>
       <div class="stat rose"><div class="num">${c.pendingDevices}</div><div class="lbl">${esc(t("pendingDevices"))}</div></div>
+      <div class="stat rose"><div class="num">${c.pendingBackup}</div><div class="lbl">${esc(t("pendingBackup"))}</div></div>
       <div class="stat amber"><div class="num">${c.demo}</div><div class="lbl">Demo</div></div>
       <div class="stat indigo"><div class="num">${c.testing}</div><div class="lbl">Testing</div></div>
       <div class="stat green"><div class="num">${c.production}</div><div class="lbl">Production</div></div>
@@ -447,6 +528,10 @@ function renderApp(app) {
       ${(data.devices || []).filter(d => d.status === "pending").length
         ? (data.devices || []).filter(d => d.status === "pending").map(deviceCard).join("")
         : `<div class="empty">${esc(t("noDeviceReq"))}</div>`}</div>
+    <div class="card"><h2>${icon("download")} ${esc(t("backupReqTitle"))}</h2>
+      ${(data.backupRequests || []).filter(b => b.status === "pending").length
+        ? (data.backupRequests || []).filter(b => b.status === "pending").map(backupCard).join("")
+        : `<div class="empty">${esc(t("noBackupReq"))}</div>`}</div>
     <div class="card"><h2>${icon("key")} ${esc(t("recentRequests"))}</h2>
       ${pending.length ? pending.map(requestCard).join("")
         : `<div class="empty">${esc(t("noRequests"))}</div>`}</div>`;
@@ -463,6 +548,10 @@ function renderApp(app) {
     const all = data.devices || [];
     body += all.length ? all.map(deviceCard).join("")
       : `<div class="card"><div class="empty">${esc(t("noDevices"))}</div></div>`;
+  } else if (view === "backups") {
+    const all = data.backupRequests || [];
+    body += all.length ? all.map(backupCard).join("")
+      : `<div class="card"><div class="empty">${esc(t("noBackups"))}</div></div>`;
   } else if (view === "requests") {
     const all = data.requests || [];
     body += all.length ? all.map(requestCard).join("")
@@ -495,9 +584,10 @@ function renderApp(app) {
     <nav class="tabs">
       ${[["dashboard", "home", t("dashboard")], ["shops", "store", t("shops")],
          ["requests", "key", t("requests")], ["devices", "phone", t("devices")],
+         ["backups", "download", t("backups")],
          ["settings", "gear", t("settings")]]
         .map(([v, ic, label]) => `<button class="tab ${view === v ? "on" : ""}" data-act="tab" data-view="${v}">
-          ${icon(ic)} ${esc(label)}${v === "requests" && c.pending ? `<span class="n">${c.pending}</span>` : ""}${v === "devices" && c.pendingDevices ? `<span class="n">${c.pendingDevices}</span>` : ""}</button>`).join("")}
+          ${icon(ic)} ${esc(label)}${v === "requests" && c.pending ? `<span class="n">${c.pending}</span>` : ""}${v === "devices" && c.pendingDevices ? `<span class="n">${c.pendingDevices}</span>` : ""}${v === "backups" && c.pendingBackup ? `<span class="n">${c.pendingBackup}</span>` : ""}</button>`).join("")}
     </nav>${body}</div>`;
   const search = document.getElementById("shopSearch");
   if (search) search.addEventListener("input", () => {
@@ -673,6 +763,14 @@ document.addEventListener("click", async e => {
   else if (act === "refresh") { if (screen !== "demo") loadDashboard(); }
   else if (act === "sheet-back") { if (e.target === el) closeSheet(); }
   else if (act === "close-sheet") closeSheet();
+  else if (act === "check-shop") {
+    if (screen === "demo") return toast(t("demoBanner"));
+    checkingShop = el.dataset.id; render();
+    const out = await mutate("check-shop", { shopId: el.dataset.id });
+    checkingShop = "";
+    if (out) checkResults[el.dataset.id] = out;
+    render();
+  }
   else if (act === "add-shop") shopFormSheet(null);
   else if (act === "edit-shop") shopFormSheet(shopById(el.dataset.id));
   else if (act === "set-status") {
@@ -691,6 +789,11 @@ document.addEventListener("click", async e => {
     const map = { "accept-device": "approve-device", "reject-device": "reject-device", "revoke-device": "revoke-device" };
     const out = await mutate(map[act], { deviceId: el.dataset.id });
     if (out) toast(out.deviceAuthReady === false ? t("rotateForDevice") : t("saved"));
+  } else if (act === "accept-backup" || act === "reject-backup") {
+    if (screen === "demo") return toast(t("demoBanner"));
+    const out = await mutate(act === "accept-backup" ? "approve-backup" : "reject-backup",
+      { requestId: el.dataset.id });
+    if (out) toast(t("saved"));
   } else if (act === "approve") {
     approveSheet((data.requests || []).find(r => r.id === el.dataset.id));
   } else if (act === "reject") {
