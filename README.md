@@ -1,1 +1,82 @@
-# MasterAdmin
+# MasterKhata Master Admin 🔐
+
+**md-এর private dashboard** — client MasterKhata software/site-এর ভিতরে এটা **নেই**,
+শুধু md-এর কাছে থাকবে। এক dashboard থেকে একই software-এর অনেকগুলো client shop
+link/control করা যাবে: license mode (Demo / Testing / Production), payment date,
+active/suspended, আর admin/user **password reset request** approve করা।
+
+Client shop থেকে শুধু heartbeat (Admin Unique ID, version, status, shop name),
+password reset request আর command poll আসে — **stock/customer/NID data এখানে কখনো আসে না।**
+
+## Features
+
+- **Master login** — password server-side check (`MASTERADMIN_PASSWORD` env),
+  signed session token (12 ঘণ্টা)। **কোনো default password নেই** — env না বসালে
+  setup instruction দেখাবে, dashboard data কেউ পাবে না।
+- **Dashboard** — মোট shop, Demo/Testing/Production কয়টা, payment due soon/overdue,
+  pending password reset request এক নজরে।
+- **Shops** — add (নাম, owner মোবাইল, site URL; আগের Admin Unique ID থাকলে বসানো যাবে,
+  না হলে auto `MK-XXXX-XXXX` তৈরি হবে) + **shop secret একবারই দেখাবে**
+  (এখানে শুধু SHA-256 hash থাকে), search, mode pill, version, last/next payment
+  (দিন বাকি/overdue badge), last active, suspend toggle (সবুজ ON/লাল OFF),
+  edit, secret rotate, **৩ সেকেন্ড hold delete**।
+- **Password reset** — client login page-এর Forgot password থেকে request এখানে আসে;
+  approve করলে temporary password (নিজে বসানো বা auto-generate) **একবার দেখাবে** আর
+  shop-এর command queue-তে যাবে; shop poll করে নিলেই queue থেকে **মুছে যাবে**।
+  Reject-ও করা যাবে। Master কখনো কারো আসল password দেখে না।
+- **Command queue** — mode/payment date/suspend বদলালে shop-এর জন্য command queue হয়,
+  shop পরের poll-এ apply করে। Shop-এর mode drift হলে heartbeat-এই correction queue হয়।
+- **বাংলা/English, Day/Night**, mobile-first premium teal design (client software-এর মতোই)।
+- Version `1.<major>.<minor>` — major change-এ 1.1.0, minor-এ 1.0.1। বর্তমান **1.0.0**।
+
+## Vercel deploy + env vars
+
+1. এই repo Vercel-এ import/deploy করুন (আলাদা project, client shop-এর project থেকে আলাদা)।
+2. Vercel project → **Settings → Environment Variables (Production)**-এ বসান:
+
+   | Env var | কী |
+   |---|---|
+   | `MASTERADMIN_PASSWORD` | **অবশ্যই** — dashboard login password (নিজের শক্ত password) |
+   | `DATABASE_URL` | Neon Postgres — Storage/Marketplace → Neon → Connect করলে Vercel নিজেই বসিয়ে দেবে। এটা ছাড়া শুধু **demo data** চলবে (restart-এ reset হবে) |
+   | `MASTERADMIN_SESSION_SECRET` | ঐচ্ছিক — session token signing secret (লম্বা random লেখা) |
+
+3. Redeploy করে site খুলে password দিয়ে login করুন।
+4. Domain/subdomain নিজের পছন্দমতো রাখুন — client-দের এই address দেওয়ার দরকার নেই।
+
+## Client shop link করা
+
+1. Dashboard → **Shops → Add shop** — shop-এর নাম/মোবাইল/site URL দিন।
+   Shop software-এর Settings → About-এ আগের **Admin Unique ID** থাকলে সেটা বসান,
+   না হলে নতুন ID তৈরি হবে (তখন shop-এর About ID-র সাথে মিলিয়ে নিতে হবে —
+   নতুন shop হলে software setup-এর পর ID টা এখানে বসিয়ে add করাই সহজ)।
+   **Shop secret একবারই দেখাবে — copy করে রাখুন।**
+2. Client shop-এর Vercel project-এ env বসান (Production, তারপর redeploy),
+   **এই order-এ**:
+   1. `MASTERKHATA_API_KEY` — আগে এটা (shop API lock; command/temporary password
+      শুধু এই key থাকা device-এই আসে; staff-কে key দেবেন না)
+   2. `MASTERKHATA_MASTER_URL` = `https://<master-domain>/api/master`
+   3. `MASTERKHATA_SHOP_SECRET` = dashboard থেকে পাওয়া secret
+3. Shop site খুললেই heartbeat আসবে — dashboard-এ **Last active** update হবে।
+   Mode/payment date এখান থেকে বদলালে shop-এর About-এ নিজে থেকে update হবে।
+
+> ⚠️ Suspend command master থেকে যায়, কিন্তু বর্তমান client software এখনো
+> suspend enforce করে না (mode/payment/reset command apply হয়) — client-এ
+> suspend lock বসানো পরের ধাপ।
+
+## Project structure
+
+```
+MasterAdmin/
+├── index.html            # App shell (noindex — private dashboard)
+├── manifest.webmanifest  # PWA manifest
+├── css/styles.css        # Mobile-first styles, Day/Night
+├── js/app.js             # Dashboard UI (Bangla/English)
+├── api/
+│   ├── master.js         # Vercel route (env + Neon wiring)
+│   └── _core.js          # Auth, shops, reset requests, command queue
+└── package.json          # @neondatabase/serverless
+```
+
+Data একটাই jsonb row-তে থাকে (`masteradmin_state` table, Neon-এ নিজে তৈরি হয়) —
+client software-এর মতোই simple। Shop secret আর temporary password কখনো plain
+আকারে dashboard-এ ফেরত আসে না।

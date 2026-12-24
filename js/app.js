@@ -1,0 +1,633 @@
+/* MasterKhata Master Admin — md's private dashboard (client software
+   er baire). Bangla/English, Day/Night, mobile-first.
+   Version format 1.<major>.<minor>: major change 1.1.0, minor 1.0.1. */
+"use strict";
+const MASTER_VERSION = "1.0.0";
+const LS = { lang: "masteradmin_lang", theme: "masteradmin_theme", token: "masteradmin_token" };
+
+const STR = {
+  en: {
+    title: "Master Admin", sub: "MasterKhata client shops control",
+    login: "Login", password: "Master password", loginBtn: "Enter dashboard",
+    wrongPassword: "Wrong password — try again",
+    setupTitle: "Setup needed", demoPreview: "View demo preview",
+    demoBanner: "DEMO preview — sample shops only. Set the env vars below for the real dashboard.",
+    demoDataBanner: "Demo data (no database yet) — add DATABASE_URL in Vercel so shops save permanently.",
+    dashboard: "Dashboard", shops: "Shops", requests: "Reset requests", settings: "Settings",
+    totalShops: "Total shops", pendingReset: "Pending reset",
+    paymentDueSoon: "Payment due soon", overdue: "Overdue",
+    dueList: "Payment attention", noDue: "No payment due soon. All good ✓",
+    recentRequests: "Pending password reset requests", noRequests: "No pending reset requests ✓",
+    addShop: "Add shop", searchShop: "Search shop name / phone / ID…",
+    noShops: "No shops yet — add your first client shop.",
+    shopName: "Shop name", ownerPhone: "Owner mobile", siteUrl: "Site URL",
+    existingId: "Existing Admin Unique ID (optional)",
+    existingIdHint: "If the shop software already has an ID in Settings → About, paste it here. Empty = new ID will be created.",
+    status: "Status", version: "Version", lastActive: "Last active",
+    lastPayment: "Last payment", nextPayment: "Next payment",
+    notSet: "Not set", never: "Never", daysLeft: "days left", dueToday: "Due today",
+    daysOverdue: "days overdue", suspended: "Suspended", active: "Active",
+    suspendShop: "Suspend shop", edit: "Edit", delete: "Delete",
+    holdDelete: "Hold 3 seconds to delete", save: "Save", cancel: "Cancel", close: "Close",
+    copy: "Copy", copied: "Copied ✓",
+    secretTitle: "Shop secret — shown only once",
+    secretHint: "Put this in the client shop's Vercel env as MASTERKHATA_SHOP_SECRET. It will not be shown again; only its hash is stored here.",
+    rotateSecret: "New secret (rotate)",
+    rotateHint: "Old secret stops working immediately. Update the shop env after rotating.",
+    approve: "Approve reset", reject: "Reject",
+    tempPassword: "Temporary password (empty = auto-generate)",
+    tempTitle: "Temporary password — shown only once",
+    tempHint: "The shop software will receive it on its next command poll. The user logs in with it and sets a new password.",
+    requestFrom: "Request from", admin: "Admin", user: "User",
+    logout: "Logout", refresh: "Refresh", loading: "Loading…",
+    saved: "Saved ✓", queued: "Saved — command queued for the shop ✓",
+    netError: "Could not reach server — check connection and try again",
+    sessionExpired: "Session expired — login again",
+    about: "About", masterVersion: "Master Admin version",
+    persistence: "Database", persistentYes: "Neon connected — data is permanent",
+    persistentNo: "No DATABASE_URL — demo data only, resets on restart",
+    linkGuide: "Link a client shop",
+    demoTag: "Demo", reported: "Shop reports", modeMismatch: "Mode mismatch — correction queued",
+    allRequests: "All requests", pending: "Pending", approved: "Approved", rejected: "Rejected",
+    addShopTitle: "Add client shop", editShopTitle: "Edit shop",
+    nameRequired: "Shop name is required",
+    setupSteps: [
+      "Open this project in Vercel → Settings → Environment Variables (Production).",
+      "Add MASTERADMIN_PASSWORD with your own strong password (no default password exists).",
+      "Add DATABASE_URL from Neon (Storage → Neon → Connect) so shops save permanently.",
+      "Optional: MASTERADMIN_SESSION_SECRET, any long random text.",
+      "Redeploy, then login here with that password."
+    ]
+  },
+  bn: {
+    title: "Master Admin", sub: "MasterKhata client shop control",
+    login: "Login", password: "Master password", loginBtn: "Dashboard-এ ঢুকুন",
+    wrongPassword: "Password ভুল — আবার চেষ্টা করুন",
+    setupTitle: "Setup দরকার", demoPreview: "Demo preview দেখুন",
+    demoBanner: "DEMO preview — শুধু sample shop। আসল dashboard-এর জন্য নিচের env var গুলো বসান।",
+    demoDataBanner: "Demo data (database এখনো নেই) — Vercel-এ DATABASE_URL বসালে shop স্থায়ীভাবে save হবে।",
+    dashboard: "Dashboard", shops: "Shop গুলো", requests: "Reset request", settings: "Settings",
+    totalShops: "মোট shop", pendingReset: "Pending reset",
+    paymentDueSoon: "Payment কাছাকাছি", overdue: "Overdue",
+    dueList: "Payment-এ নজর দিন", noDue: "কাছাকাছি payment due নেই। সব ঠিক ✓",
+    recentRequests: "Pending password reset request", noRequests: "Pending reset request নেই ✓",
+    addShop: "Shop যোগ করুন", searchShop: "Shop নাম / মোবাইল / ID search…",
+    noShops: "এখনো shop নেই — প্রথম client shop যোগ করুন।",
+    shopName: "Shop-এর নাম", ownerPhone: "Owner মোবাইল", siteUrl: "Site URL",
+    existingId: "আগের Admin Unique ID (ঐচ্ছিক)",
+    existingIdHint: "Shop software-এর Settings → About-এ ID থাকলে এখানে বসান। খালি রাখলে নতুন ID তৈরি হবে।",
+    status: "Status", version: "Version", lastActive: "শেষ active",
+    lastPayment: "Last payment", nextPayment: "Next payment",
+    notSet: "Set করা নেই", never: "কখনো না", daysLeft: "দিন বাকি", dueToday: "আজকেই due",
+    daysOverdue: "দিন overdue", suspended: "Suspended", active: "Active",
+    suspendShop: "Shop suspend", edit: "Edit", delete: "Delete",
+    holdDelete: "মুছতে ৩ সেকেন্ড চেপে ধরুন", save: "Save", cancel: "Cancel", close: "Close",
+    copy: "Copy", copied: "Copy হয়েছে ✓",
+    secretTitle: "Shop secret — একবারই দেখাবে",
+    secretHint: "Client shop-এর Vercel env-এ MASTERKHATA_SHOP_SECRET হিসেবে বসান। আবার দেখাবে না; এখানে শুধু hash থাকে।",
+    rotateSecret: "নতুন secret (rotate)",
+    rotateHint: "পুরনো secret সাথে সাথে বন্ধ হয়ে যাবে। Rotate-এর পর shop-এর env update করুন।",
+    approve: "Reset approve", reject: "Reject",
+    tempPassword: "Temporary password (খালি = auto-generate)",
+    tempTitle: "Temporary password — একবারই দেখাবে",
+    tempHint: "Shop software পরের command poll-এ এটা পাবে। User এটা দিয়ে login করে নতুন password বসাবে।",
+    requestFrom: "Request এসেছে", admin: "Admin", user: "User",
+    logout: "Logout", refresh: "Refresh", loading: "Loading…",
+    saved: "Save হয়েছে ✓", queued: "Save হয়েছে — shop-এর জন্য command queue হয়েছে ✓",
+    netError: "Server-এ পৌঁছানো গেল না — connection দেখে আবার চেষ্টা করুন",
+    sessionExpired: "Session শেষ — আবার login করুন",
+    about: "About", masterVersion: "Master Admin version",
+    persistence: "Database", persistentYes: "Neon connected — data স্থায়ী",
+    persistentNo: "DATABASE_URL নেই — শুধু demo data, restart-এ reset হবে",
+    linkGuide: "Client shop link করা",
+    demoTag: "Demo", reported: "Shop জানাচ্ছে", modeMismatch: "Mode মিলছে না — correction queue হয়েছে",
+    allRequests: "সব request", pending: "Pending", approved: "Approved", rejected: "Rejected",
+    addShopTitle: "Client shop যোগ করুন", editShopTitle: "Shop edit",
+    nameRequired: "Shop-এর নাম দিতেই হবে",
+    setupSteps: [
+      "Vercel-এ এই project খুলুন → Settings → Environment Variables (Production)।",
+      "MASTERADMIN_PASSWORD বসান নিজের শক্ত password দিয়ে (কোনো default password নেই)।",
+      "Neon থেকে DATABASE_URL বসান (Storage → Neon → Connect), যাতে shop স্থায়ীভাবে save হয়।",
+      "ঐচ্ছিক: MASTERADMIN_SESSION_SECRET, যেকোনো লম্বা random লেখা।",
+      "Redeploy করে ওই password দিয়ে এখানে login করুন।"
+    ]
+  }
+};
+
+let lang = localStorage.getItem(LS.lang) || "en";
+let theme = localStorage.getItem(LS.theme) || "light";
+let token = sessionStorage.getItem(LS.token) || "";
+let view = "dashboard"; // dashboard | shops | requests | settings
+let screen = "loading"; // loading | setup | login | app | demo
+let data = null;        // dashboard payload
+let searchQ = "";
+const t = k => (STR[lang] && STR[lang][k]) || STR.en[k] || k;
+const esc = v => String(v == null ? "" : v).replace(/[&<>"']/g,
+  c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function applyTheme() {
+  document.documentElement.dataset.theme = theme;
+  document.documentElement.lang = lang === "bn" ? "bn" : "en";
+}
+function toast(msg) {
+  const root = document.getElementById("toastRoot");
+  root.innerHTML = `<div class="toast">${esc(msg)}</div>`;
+  clearTimeout(toast._h);
+  toast._h = setTimeout(() => { root.innerHTML = ""; }, 2600);
+}
+async function api(action, payload, useToken) {
+  const res = await fetch("/api/master", {
+    method: "POST",
+    headers: { "Content-Type": "application/json",
+      ...(useToken && token ? { "x-masteradmin-token": token } : {}) },
+    body: JSON.stringify({ action, ...(payload || {}) })
+  });
+  let out = {};
+  try { out = await res.json(); } catch (e) { /* keep {} */ }
+  out._status = res.status;
+  return out;
+}
+
+/* ---------- demo preview data (client-side only, clearly labelled) ---------- */
+function demoData() {
+  const d = off => { const x = new Date(); x.setDate(x.getDate() + off);
+    return x.toISOString().slice(0, 10); };
+  const shops = [
+    { id: "MK-DEMQ-AAAA", name: "Demo Mobile Shop", ownerPhone: "01XXX-XXXXXX",
+      siteUrl: "https://demo-shop.example.com", status: "production",
+      reportedStatus: "production", version: "1.0.0", lastPaymentDate: d(-25),
+      nextPaymentDate: d(5), lastActiveAt: new Date().toISOString(),
+      suspended: false, demo: true },
+    { id: "MK-TEST-BBBB", name: "Demo Gadget House", ownerPhone: "01XXX-XXXXXX",
+      siteUrl: "https://demo-gadget.example.com", status: "testing",
+      reportedStatus: "testing", version: "1.0.0", lastPaymentDate: "",
+      nextPaymentDate: d(-3), lastActiveAt: new Date().toISOString(),
+      suspended: false, demo: true }
+  ];
+  return { shops, persistent: false, version: MASTER_VERSION,
+    requests: [{ id: "req_demo", shopId: shops[0].id, role: "user",
+      username: "Demo Staff", status: "pending",
+      createdAt: new Date().toISOString(), demo: true }],
+    commands: [], audit: [] };
+}
+
+/* ---------- helpers ---------- */
+function daysUntil(dateStr) {
+  if (!dateStr) return null;
+  const [y, m, dd] = dateStr.split("-").map(Number);
+  const target = new Date(y, m - 1, dd);
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  return Math.round((target - today) / 86400000);
+}
+function paymentBadge(shop) {
+  const n = daysUntil(shop.nextPaymentDate);
+  if (n === null) return `<span class="badge grey">${esc(t("notSet"))}</span>`;
+  if (n < 0) return `<span class="badge rose">${-n} ${esc(t("daysOverdue"))}</span>`;
+  if (n === 0) return `<span class="badge rose">${esc(t("dueToday"))}</span>`;
+  if (n <= 7) return `<span class="badge demo">${n} ${esc(t("daysLeft"))}</span>`;
+  return `<span class="badge production">${n} ${esc(t("daysLeft"))}</span>`;
+}
+function fmtDate(s) {
+  if (!s) return t("notSet");
+  const [y, m, dd] = s.split("-").map(Number);
+  return new Date(y, m - 1, dd).toLocaleDateString(
+    lang === "bn" ? "bn-BD" : "en-GB",
+    { day: "numeric", month: "short", year: "numeric" });
+}
+function fmtTime(s) {
+  if (!s) return t("never");
+  const dt = new Date(s);
+  if (isNaN(dt)) return s;
+  return dt.toLocaleString(lang === "bn" ? "bn-BD" : "en-GB",
+    { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+}
+const statusBadge = s =>
+  `<span class="badge ${esc(s)}">${esc(s[0].toUpperCase() + s.slice(1))}</span>`;
+const shopById = id => (data.shops || []).find(s => s.id === id);
+
+/* ---------- render ---------- */
+function headerHtml(showLogout) {
+  return `<header class="top"><div class="top-in">
+    <div class="logo-mark">M<b>K</b></div>
+    <div><h1>${esc(t("title"))}</h1><div class="sub">${esc(t("sub"))} · v${MASTER_VERSION}</div></div>
+    <div class="spacer"></div>
+    <button class="icon-btn" data-act="lang" aria-label="Language">${lang === "bn" ? "EN" : "বাং"}</button>
+    <button class="icon-btn" data-act="theme" aria-label="Day/Night">${theme === "dark" ? "☀" : "☾"}</button>
+    ${showLogout ? `<button class="icon-btn" data-act="logout" aria-label="${esc(t("logout"))}">⏻</button>` : ""}
+  </div></header>`;
+}
+function render() {
+  applyTheme();
+  const app = document.getElementById("app");
+  if (screen === "loading") {
+    app.innerHTML = headerHtml(false) +
+      `<div class="wrap"><div class="empty">${esc(t("loading"))}</div></div>`;
+    return;
+  }
+  if (screen === "setup" || screen === "login") { renderAuth(app); return; }
+  renderApp(app);
+}
+function renderAuth(app) {
+  const isSetup = screen === "setup";
+  app.innerHTML = `<div class="center-wrap">
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:12px">
+      <button class="btn plain small" data-act="lang">${lang === "bn" ? "English" : "বাংলা"}</button>
+      <button class="btn plain small" data-act="theme">${theme === "dark" ? "☀ Day" : "☾ Night"}</button>
+    </div>
+    <div class="hero"><div class="logo-mark">M<b>K</b></div>
+      <h1>${esc(t("title"))}</h1><p>${esc(t("sub"))} · v${MASTER_VERSION}</p></div>
+    ${isSetup ? `<div class="card"><h2>🔐 ${esc(t("setupTitle"))}</h2>
+      <ol class="setup-steps">${t("setupSteps").map(s => `<li>${esc(s)}</li>`).join("")}</ol>
+      <div class="row-btns"><button class="btn ghost" data-act="demo">${esc(t("demoPreview"))}</button></div>
+    </div>` : `<form class="card" id="loginForm"><h2>🔐 ${esc(t("login"))}</h2>
+      <div class="field"><label>${esc(t("password"))}</label>
+      <input type="password" id="loginPassword" autocomplete="current-password" required></div>
+      <div class="row-btns"><button class="btn" type="submit">${esc(t("loginBtn"))}</button></div>
+    </form>`}
+  </div>`;
+  const form = document.getElementById("loginForm");
+  if (form) form.addEventListener("submit", async e => {
+    e.preventDefault();
+    const pw = document.getElementById("loginPassword").value;
+    try {
+      const out = await api("login", { password: pw });
+      if (out.ok && out.token) {
+        token = out.token;
+        sessionStorage.setItem(LS.token, token);
+        await loadDashboard();
+      } else if (out.setupNeeded) { screen = "setup"; render(); }
+      else toast(t("wrongPassword"));
+    } catch (err) { toast(t("netError")); }
+  });
+}
+function counts() {
+  const shops = data.shops || [];
+  const pending = (data.requests || []).filter(r => r.status === "pending");
+  let dueSoon = 0, overdue = 0;
+  for (const s of shops) {
+    const n = daysUntil(s.nextPaymentDate);
+    if (n !== null && n < 0) overdue++;
+    else if (n !== null && n <= 7) dueSoon++;
+  }
+  return { total: shops.length,
+    demo: shops.filter(s => s.status === "demo").length,
+    testing: shops.filter(s => s.status === "testing").length,
+    production: shops.filter(s => s.status === "production").length,
+    pending: pending.length, dueSoon, overdue };
+}
+function shopCard(s, compact) {
+  const mismatch = s.reportedStatus && s.reportedStatus !== s.status;
+  return `<div class="card">
+    <div class="shop-head">
+      <div class="avatar">${esc((s.name || "?").trim()[0].toUpperCase())}</div>
+      <div style="flex:1;min-width:0">
+        <div class="shop-name">${esc(s.name)}
+          ${s.demo ? `<span class="badge demo">${esc(t("demoTag"))}</span>` : ""}
+          ${s.suspended ? `<span class="badge rose">${esc(t("suspended"))}</span>` : ""}</div>
+        <div class="shop-meta mono">${esc(s.id)}</div>
+        <div class="shop-meta">${esc(s.ownerPhone || "")}${s.siteUrl ? " · " + esc(s.siteUrl) : ""}</div>
+      </div>${statusBadge(s.status)}
+    </div>
+    <div class="kv">
+      <div><div class="k">${esc(t("version"))}</div><div class="v">${esc(s.version || "—")}</div></div>
+      <div><div class="k">${esc(t("lastActive"))}</div><div class="v">${esc(fmtTime(s.lastActiveAt))}</div></div>
+      <div><div class="k">${esc(t("lastPayment"))}</div><div class="v">${esc(fmtDate(s.lastPaymentDate))}</div></div>
+      <div><div class="k">${esc(t("nextPayment"))}</div><div class="v">${esc(fmtDate(s.nextPaymentDate))} ${paymentBadge(s)}</div></div>
+    </div>
+    ${mismatch ? `<div class="banner" style="margin-top:10px">${esc(t("reported"))}: ${esc(s.reportedStatus)} — ${esc(t("modeMismatch"))}</div>` : ""}
+    ${compact ? "" : `
+    <div class="pills">${["demo", "testing", "production"].map(m =>
+      `<button class="pill ${s.status === m ? "on-" + m : ""}"
+        data-act="set-status" data-id="${esc(s.id)}" data-mode="${m}">${m[0].toUpperCase() + m.slice(1)}</button>`).join("")}
+    </div>
+    <div class="toggle-row"><span>${esc(t("suspendShop"))}</span>
+      <button class="toggle ${s.suspended ? "on" : ""}" data-act="toggle-suspend" data-id="${esc(s.id)}"
+        aria-label="${esc(t("suspendShop"))}"><span class="knob"></span>
+        <span class="t-txt">${s.suspended ? "ON" : "OFF"}</span></button></div>
+    <div class="row-btns">
+      <button class="btn ghost" data-act="edit-shop" data-id="${esc(s.id)}">✎ ${esc(t("edit"))}</button>
+      <button class="btn danger hold" data-hold="delete-shop" data-id="${esc(s.id)}">
+        <span class="fill"></span>🗑 ${esc(t("delete"))}</button>
+    </div>`}
+  </div>`;
+}
+function requestCard(r) {
+  const shop = shopById(r.shopId);
+  return `<div class="card">
+    <div class="shop-head">
+      <div class="avatar">🔑</div>
+      <div style="flex:1;min-width:0">
+        <div class="shop-name">${esc(r.role === "admin" ? t("admin") : t("user"))} · ${esc(r.username)}
+          ${r.demo ? `<span class="badge demo">${esc(t("demoTag"))}</span>` : ""}</div>
+        <div class="shop-meta">${esc(t("requestFrom"))}: ${esc(shop ? shop.name : r.shopId)} · ${esc(fmtTime(r.createdAt))}</div>
+      </div>
+      <span class="badge ${r.status === "pending" ? "demo" : r.status === "approved" ? "production" : "rose"}">${esc(t(r.status))}</span>
+    </div>
+    ${r.status === "pending" ? `<div class="row-btns">
+      <button class="btn" data-act="approve" data-id="${esc(r.id)}">✓ ${esc(t("approve"))}</button>
+      <button class="btn danger" data-act="reject" data-id="${esc(r.id)}">✕ ${esc(t("reject"))}</button>
+    </div>` : ""}
+  </div>`;
+}
+function renderApp(app) {
+  const c = counts();
+  const pending = (data.requests || []).filter(r => r.status === "pending");
+  let body = "";
+  if (screen === "demo") body += `<div class="banner">${esc(t("demoBanner"))}</div>`;
+  else if (!data.persistent) body += `<div class="banner">${esc(t("demoDataBanner"))}</div>`;
+
+  if (view === "dashboard") {
+    const attention = (data.shops || []).filter(s => {
+      const n = daysUntil(s.nextPaymentDate); return n !== null && n <= 7;
+    }).sort((a, b) => daysUntil(a.nextPaymentDate) - daysUntil(b.nextPaymentDate));
+    body += `<div class="grid2">
+      <div class="stat teal"><div class="num">${c.total}</div><div class="lbl">${esc(t("totalShops"))}</div></div>
+      <div class="stat rose"><div class="num">${c.pending}</div><div class="lbl">${esc(t("pendingReset"))}</div></div>
+      <div class="stat amber"><div class="num">${c.demo}</div><div class="lbl">Demo</div></div>
+      <div class="stat indigo"><div class="num">${c.testing}</div><div class="lbl">Testing</div></div>
+      <div class="stat green"><div class="num">${c.production}</div><div class="lbl">Production</div></div>
+      <div class="stat ${c.overdue ? "rose" : "amber"}"><div class="num">${c.dueSoon + c.overdue}</div>
+        <div class="lbl">${esc(t("paymentDueSoon"))} · ${c.overdue} ${esc(t("overdue"))}</div></div>
+    </div>
+    <div class="card"><h2>💳 ${esc(t("dueList"))}</h2>
+      ${attention.length ? attention.map(s => shopCard(s, true)).join("")
+        : `<div class="empty">${esc(t("noDue"))}</div>`}</div>
+    <div class="card"><h2>🔑 ${esc(t("recentRequests"))}</h2>
+      ${pending.length ? pending.map(requestCard).join("")
+        : `<div class="empty">${esc(t("noRequests"))}</div>`}</div>`;
+  } else if (view === "shops") {
+    const q = searchQ.trim().toLowerCase();
+    const list = (data.shops || []).filter(s => !q ||
+      (s.name + " " + s.ownerPhone + " " + s.id + " " + s.siteUrl).toLowerCase().includes(q));
+    body += `<div class="search"><span class="s-ico">🔍</span>
+      <input id="shopSearch" placeholder="${esc(t("searchShop"))}" value="${esc(searchQ)}"></div>
+      ${list.length ? list.map(s => shopCard(s)).join("")
+        : `<div class="card"><div class="empty">${esc(t("noShops"))}</div></div>`}
+      <button class="fab" data-act="add-shop">＋ ${esc(t("addShop"))}</button>`;
+  } else if (view === "requests") {
+    const all = data.requests || [];
+    body += all.length ? all.map(requestCard).join("")
+      : `<div class="card"><div class="empty">${esc(t("noRequests"))}</div></div>`;
+  } else {
+    body += `<div class="card"><h2>ℹ️ ${esc(t("about"))}</h2>
+      <div class="kv">
+        <div><div class="k">${esc(t("masterVersion"))}</div><div class="v">${MASTER_VERSION}</div></div>
+        <div><div class="k">${esc(t("persistence"))}</div>
+          <div class="v">${esc(data.persistent ? t("persistentYes") : t("persistentNo"))}</div></div>
+      </div></div>
+    <div class="card"><h2>🔗 ${esc(t("linkGuide"))}</h2>
+      <ol class="setup-steps">
+        <li>${lang === "bn" ? "এখানে shop add করুন — Admin Unique ID আর shop secret পাবেন (secret একবারই দেখাবে)।"
+          : "Add the shop here — you get its Admin Unique ID and shop secret (shown once)."}</li>
+        <li>${lang === "bn" ? "Client shop-এর Vercel env-এ বসান:" : "In the client shop's Vercel env set:"}
+          <br><code>MASTERKHATA_API_KEY</code> (${lang === "bn" ? "আগে এটা" : "set this first"})
+          <br><code>MASTERKHATA_MASTER_URL</code> = <span class="mono">https://&lt;master-domain&gt;/api/master</span>
+          <br><code>MASTERKHATA_SHOP_SECRET</code> = ${lang === "bn" ? "dashboard থেকে পাওয়া secret" : "the secret from this dashboard"}</li>
+        <li>${lang === "bn" ? "Shop site redeploy করুন — heartbeat আসলেই Last active update হবে।"
+          : "Redeploy the shop site — Last active updates when its heartbeat arrives."}</li>
+      </ol></div>
+    <div class="card"><div class="row-btns" style="margin-top:0">
+      <button class="btn ghost" data-act="refresh">↻ ${esc(t("refresh"))}</button>
+      <button class="btn danger" data-act="logout">⏻ ${esc(t("logout"))}</button>
+    </div></div>`;
+  }
+
+  app.innerHTML = headerHtml(screen !== "demo") + `<div class="wrap">
+    <nav class="tabs">
+      ${[["dashboard", "🏠 " + t("dashboard")], ["shops", "🏪 " + t("shops")],
+         ["requests", "🔑 " + t("requests")], ["settings", "⚙ " + t("settings")]]
+        .map(([v, label]) => `<button class="tab ${view === v ? "on" : ""}" data-act="tab" data-view="${v}">
+          ${esc(label)}${v === "requests" && c.pending ? `<span class="n">${c.pending}</span>` : ""}</button>`).join("")}
+    </nav>${body}</div>`;
+  const search = document.getElementById("shopSearch");
+  if (search) search.addEventListener("input", () => {
+    searchQ = search.value;
+    const pos = search.selectionStart;
+    render();
+    const again = document.getElementById("shopSearch");
+    if (again) { again.focus(); again.setSelectionRange(pos, pos); }
+  });
+}
+
+/* ---------- sheets ---------- */
+function openSheet(html) {
+  document.getElementById("sheetRoot").innerHTML =
+    `<div class="sheet-back" data-act="sheet-back"><div class="sheet">
+       <div class="grab"></div>${html}</div></div>`;
+}
+function closeSheet() { document.getElementById("sheetRoot").innerHTML = ""; }
+function shopFormSheet(shop) {
+  const isEdit = !!shop;
+  const s = shop || { name: "", ownerPhone: "", siteUrl: "", status: "demo",
+    lastPaymentDate: "", nextPaymentDate: "" };
+  openSheet(`<h2>${isEdit ? "✎ " + esc(t("editShopTitle")) : "🏪 " + esc(t("addShopTitle"))}</h2>
+    ${isEdit ? `<div class="sub mono">${esc(s.id)}</div>` : ""}
+    <form id="shopForm">
+      <div class="field"><label>${esc(t("shopName"))} *</label>
+        <input id="fName" value="${esc(s.name)}" required></div>
+      <div class="field"><label>${esc(t("ownerPhone"))}</label>
+        <input id="fPhone" value="${esc(s.ownerPhone)}" inputmode="tel"></div>
+      <div class="field"><label>${esc(t("siteUrl"))}</label>
+        <input id="fUrl" value="${esc(s.siteUrl)}" inputmode="url" placeholder="https://…"></div>
+      ${isEdit ? "" : `<div class="field"><label>${esc(t("existingId"))}</label>
+        <input id="fExistingId" class="mono" placeholder="MK-XXXX-XXXX">
+        <div class="sub">${esc(t("existingIdHint"))}</div></div>`}
+      <div class="field"><label>${esc(t("status"))}</label>
+        <div class="pills" id="fStatusPills">${["demo", "testing", "production"].map(m =>
+          `<button type="button" class="pill ${s.status === m ? "on-" + m : ""}" data-mode="${m}">
+            ${m[0].toUpperCase() + m.slice(1)}</button>`).join("")}</div></div>
+      <div class="grid2">
+        <div class="field"><label>${esc(t("lastPayment"))}</label>
+          <input type="date" id="fLastPay" value="${esc(s.lastPaymentDate || "")}"></div>
+        <div class="field"><label>${esc(t("nextPayment"))}</label>
+          <input type="date" id="fNextPay" value="${esc(s.nextPaymentDate || "")}"></div>
+      </div>
+      ${isEdit ? `<div class="field"><label>${esc(t("rotateSecret"))}</label>
+        <div class="sub">${esc(t("rotateHint"))}</div>
+        <div class="row-btns"><button type="button" class="btn plain" id="rotateBtn">🔄 ${esc(t("rotateSecret"))}</button></div></div>` : ""}
+      <div class="row-btns">
+        <button type="button" class="btn plain" data-act="close-sheet">${esc(t("cancel"))}</button>
+        <button type="submit" class="btn">${esc(t("save"))}</button>
+      </div>
+    </form>`);
+  let mode = s.status;
+  document.querySelectorAll("#fStatusPills .pill").forEach(p =>
+    p.addEventListener("click", () => {
+      mode = p.dataset.mode;
+      document.querySelectorAll("#fStatusPills .pill").forEach(x =>
+        x.className = "pill" + (x.dataset.mode === mode ? " on-" + mode : ""));
+    }));
+  const rotateBtn = document.getElementById("rotateBtn");
+  if (rotateBtn) rotateBtn.addEventListener("click", async () => {
+    if (screen === "demo") return toast(t("demoBanner"));
+    const out = await mutate("rotate-secret", { shopId: s.id });
+    if (out && out.shopSecret) secretSheet(s, out.shopSecret);
+  });
+  document.getElementById("shopForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const name = document.getElementById("fName").value.trim();
+    if (!name) return toast(t("nameRequired"));
+    const payload = { name,
+      ownerPhone: document.getElementById("fPhone").value.trim(),
+      siteUrl: document.getElementById("fUrl").value.trim(),
+      status: mode,
+      lastPaymentDate: document.getElementById("fLastPay").value,
+      nextPaymentDate: document.getElementById("fNextPay").value };
+    if (screen === "demo") { closeSheet(); return toast(t("demoBanner")); }
+    if (isEdit) {
+      const out = await mutate("update-shop", { shopId: s.id, ...payload });
+      if (out) { closeSheet(); toast(t("queued")); }
+    } else {
+      payload.existingId = document.getElementById("fExistingId").value.trim().toUpperCase();
+      const out = await mutate("add-shop", payload);
+      if (out && out.shop) secretSheet(out.shop, out.shopSecret);
+    }
+  });
+}
+function secretSheet(shop, secret) {
+  openSheet(`<h2>🔐 ${esc(t("secretTitle"))}</h2>
+    <div class="sub">${esc(shop.name)} · <span class="mono">${esc(shop.id)}</span></div>
+    <div class="secret-box mono">${esc(secret)}</div>
+    <p class="sub">${esc(t("secretHint"))}</p>
+    <div class="row-btns">
+      <button class="btn ghost" data-copy="${esc(secret)}">⧉ ${esc(t("copy"))}</button>
+      <button class="btn" data-act="close-sheet">${esc(t("close"))}</button>
+    </div>`);
+}
+function approveSheet(reqRow) {
+  const shop = shopById(reqRow.shopId);
+  openSheet(`<h2>🔑 ${esc(t("approve"))}</h2>
+    <div class="sub">${esc(shop ? shop.name : reqRow.shopId)} ·
+      ${esc(reqRow.role === "admin" ? t("admin") : t("user"))} · ${esc(reqRow.username)}</div>
+    <form id="approveForm">
+      <div class="field"><label>${esc(t("tempPassword"))}</label>
+        <input id="fTemp" class="mono" autocomplete="off"></div>
+      <div class="row-btns">
+        <button type="button" class="btn plain" data-act="close-sheet">${esc(t("cancel"))}</button>
+        <button type="submit" class="btn">✓ ${esc(t("approve"))}</button>
+      </div>
+    </form>`);
+  document.getElementById("approveForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    if (screen === "demo") { closeSheet(); return toast(t("demoBanner")); }
+    const temp = document.getElementById("fTemp").value.trim();
+    const out = await mutate("approve-reset",
+      { requestId: reqRow.id, temporaryPassword: temp });
+    if (out && out.temporaryPassword) {
+      openSheet(`<h2>🔑 ${esc(t("tempTitle"))}</h2>
+        <div class="secret-box mono">${esc(out.temporaryPassword)}</div>
+        <p class="sub">${esc(t("tempHint"))}</p>
+        <div class="row-btns">
+          <button class="btn ghost" data-copy="${esc(out.temporaryPassword)}">⧉ ${esc(t("copy"))}</button>
+          <button class="btn" data-act="close-sheet">${esc(t("close"))}</button>
+        </div>`);
+    }
+  });
+}
+
+/* ---------- data flow ---------- */
+async function loadDashboard() {
+  try {
+    const out = await api("dashboard", {}, true);
+    if (out.ok) { data = out; screen = "app"; render(); return true; }
+    if (out._status === 401) {
+      token = ""; sessionStorage.removeItem(LS.token);
+      screen = out.setupNeeded ? "setup" : "login"; render(); return false;
+    }
+    toast(t("netError")); return false;
+  } catch (e) { toast(t("netError")); return false; }
+}
+async function mutate(action, payload) {
+  try {
+    const out = await api(action, payload, true);
+    if (out.ok) { await loadDashboard(); return out; }
+    if (out._status === 401) { toast(t("sessionExpired")); await loadDashboard(); }
+    else toast(t("netError") + (out.error ? " (" + out.error + ")" : ""));
+    return null;
+  } catch (e) { toast(t("netError")); return null; }
+}
+
+/* ---------- events ---------- */
+document.addEventListener("click", async e => {
+  const copyBtn = e.target.closest("[data-copy]");
+  if (copyBtn) {
+    try { await navigator.clipboard.writeText(copyBtn.dataset.copy); toast(t("copied")); }
+    catch (err) { toast(copyBtn.dataset.copy); }
+    return;
+  }
+  const el = e.target.closest("[data-act]");
+  if (!el) return;
+  const act = el.dataset.act;
+  if (act === "lang") {
+    lang = lang === "bn" ? "en" : "bn";
+    localStorage.setItem(LS.lang, lang); render();
+  } else if (act === "theme") {
+    theme = theme === "dark" ? "light" : "dark";
+    localStorage.setItem(LS.theme, theme); render();
+  } else if (act === "demo") {
+    data = demoData(); screen = "demo"; view = "dashboard"; render();
+  } else if (act === "logout") {
+    token = ""; sessionStorage.removeItem(LS.token); data = null;
+    screen = "login"; render();
+  } else if (act === "tab") { view = el.dataset.view; render(); window.scrollTo(0, 0); }
+  else if (act === "refresh") { if (screen !== "demo") loadDashboard(); }
+  else if (act === "sheet-back") { if (e.target === el) closeSheet(); }
+  else if (act === "close-sheet") closeSheet();
+  else if (act === "add-shop") shopFormSheet(null);
+  else if (act === "edit-shop") shopFormSheet(shopById(el.dataset.id));
+  else if (act === "set-status") {
+    if (screen === "demo") return toast(t("demoBanner"));
+    const out = await mutate("update-shop",
+      { shopId: el.dataset.id, status: el.dataset.mode });
+    if (out) toast(t("queued"));
+  } else if (act === "toggle-suspend") {
+    if (screen === "demo") return toast(t("demoBanner"));
+    const s = shopById(el.dataset.id);
+    const out = await mutate("update-shop",
+      { shopId: s.id, suspended: !s.suspended });
+    if (out) toast(t("queued"));
+  } else if (act === "approve") {
+    approveSheet((data.requests || []).find(r => r.id === el.dataset.id));
+  } else if (act === "reject") {
+    if (screen === "demo") return toast(t("demoBanner"));
+    const out = await mutate("reject-reset", { requestId: el.dataset.id });
+    if (out) toast(t("saved"));
+  }
+});
+/* 3-second hold-to-delete (same rule as client software) */
+let holdTimer = null;
+document.addEventListener("pointerdown", e => {
+  const el = e.target.closest("[data-hold]");
+  if (!el) return;
+  el.classList.add("holding");
+  holdTimer = setTimeout(async () => {
+    el.classList.remove("holding");
+    if (screen === "demo") return toast(t("demoBanner"));
+    const out = await mutate("delete-shop", { shopId: el.dataset.id });
+    if (out) toast(t("saved"));
+  }, 3000);
+});
+["pointerup", "pointerleave", "pointercancel"].forEach(ev =>
+  document.addEventListener(ev, e => {
+    const el = e.target.closest && e.target.closest("[data-hold]");
+    if (el && holdTimer) {
+      const wasHolding = el.classList.contains("holding");
+      clearTimeout(holdTimer); holdTimer = null;
+      el.classList.remove("holding");
+      if (wasHolding && ev === "pointerup") toast(t("holdDelete"));
+    }
+  }));
+
+/* ---------- boot ---------- */
+(async function boot() {
+  applyTheme(); render();
+  try {
+    const out = await api("setup-status", {});
+    if (out.setupNeeded) { screen = "setup"; render(); return; }
+    if (token && await loadDashboard()) return;
+    screen = "login"; render();
+  } catch (e) {
+    /* API unreachable (e.g. opened as a local file): demo preview. */
+    data = demoData(); screen = "demo"; render();
+  }
+})();

@@ -1,0 +1,1 @@
+{"dependencies":{"@neondatabase/serverless":"^1.0.0"},"description":"MasterKhata Master Admin — md's private dashboard for client shops (license, payment, password reset)","engines":{"node":">=18"},"name":"masterkhata-master-admin","private":true,"type":"module","version":"1.0.0"}
