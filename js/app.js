@@ -49,6 +49,13 @@ const STR = {
     linkGuide: "Link a client shop",
     demoTag: "Demo", reported: "Shop reports", modeMismatch: "Mode mismatch — correction queued",
     allRequests: "All requests", pending: "Pending", approved: "Approved", rejected: "Rejected",
+    devices: "Device requests", pendingDevices: "Pending devices",
+    deviceReqTitle: "Pending device authorization", noDeviceReq: "No pending device requests",
+    acceptDevice: "Accept device", rejectDevice: "Reject", revokeDevice: "Revoke",
+    deviceList: "Authorized devices", noDevices: "No devices yet",
+    revoked: "Revoked", unknown: "Unknown", deviceOf: "Device",
+    rotateForDevice: "Rotate the shop secret once to enable device authorization for this shop.",
+    oneDeviceNote: "Accepting a new phone revokes the previous phone for the same ID.",
     addShopTitle: "Add client shop", editShopTitle: "Edit shop",
     nameRequired: "Shop name is required",
     setupSteps: [
@@ -102,6 +109,13 @@ const STR = {
     linkGuide: "Client shop link করা",
     demoTag: "Demo", reported: "Shop জানাচ্ছে", modeMismatch: "Mode মিলছে না — correction queue হয়েছে",
     allRequests: "সব request", pending: "Pending", approved: "Approved", rejected: "Rejected",
+    devices: "Device request", pendingDevices: "Pending device",
+    deviceReqTitle: "Pending device authorization", noDeviceReq: "Pending device request নেই",
+    acceptDevice: "Device accept করুন", rejectDevice: "Reject", revokeDevice: "Revoke",
+    deviceList: "Authorized device", noDevices: "এখনো device নেই",
+    revoked: "Revoked", unknown: "Unknown", deviceOf: "Device",
+    rotateForDevice: "এই shop-এ device authorization চালু করতে secret একবার rotate করুন।",
+    oneDeviceNote: "নতুন phone accept করলে একই ID-র আগের phone-এর authorization চলে যাবে।",
     addShopTitle: "Client shop যোগ করুন", editShopTitle: "Shop edit",
     nameRequired: "Shop-এর নাম দিতেই হবে",
     setupSteps: [
@@ -143,6 +157,7 @@ const ICONS = {
   info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6h.01"/>',
   link:'<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 1 0-6.4-6.4l-1.5 1.5"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 1 0 6.4 6.4l1.5-1.5"/>',
   refresh:'<path d="M20.5 12a8.5 8.5 0 1 1-2.5-6"/><path d="M20.5 3.5v5h-5"/>',
+  phone:'<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
   copy:'<rect x="9" y="9" width="11.5" height="11.5" rx="2.5"/><path d="M5.5 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v.5"/>'
 };
 function icon(name, cls) {
@@ -196,6 +211,10 @@ function demoData() {
     requests: [{ id: "req_demo", shopId: shops[0].id, role: "user",
       username: "Demo Staff", status: "pending",
       createdAt: new Date().toISOString(), demo: true }],
+    devices: [{ id: "dev_demo", shopId: shops[0].id, role: "user",
+      username: "Demo Staff", deviceId: "demo-device-1", label: "Demo phone",
+      status: "pending", ver: 1, requestedAt: new Date().toISOString(),
+      approvedAt: "", lastSeen: new Date().toISOString(), demo: true }],
     commands: [], audit: [] };
 }
 
@@ -301,7 +320,8 @@ function counts() {
     demo: shops.filter(s => s.status === "demo").length,
     testing: shops.filter(s => s.status === "testing").length,
     production: shops.filter(s => s.status === "production").length,
-    pending: pending.length, dueSoon, overdue };
+    pending: pending.length, dueSoon, overdue,
+    pendingDevices: (data.devices || []).filter(d => d.status === "pending").length };
 }
 function shopCard(s, compact) {
   const mismatch = s.reportedStatus && s.reportedStatus !== s.status;
@@ -324,6 +344,10 @@ function shopCard(s, compact) {
     </div>
     ${mismatch ? `<div class="banner" style="margin-top:10px">${esc(t("reported"))}: ${esc(s.reportedStatus)} — ${esc(t("modeMismatch"))}</div>` : ""}
     ${compact ? "" : `
+    ${(() => { const devs = (data.devices || []).filter(d => d.shopId === s.id);
+      return devs.length ? `<div class="sub" style="margin-top:10px">${icon("phone")} ${esc(t("deviceList"))}</div>` +
+        devs.map(d => `<div class="shop-meta">${esc(d.role === "admin" ? t("admin") : t("user"))} · ${esc(d.username)} · ${esc(d.label || d.deviceId)} · <span class="badge ${d.status === "approved" ? "production" : d.status === "pending" ? "demo" : "rose"}">${esc(t(d.status) || d.status)}</span>${d.status === "approved" ? ` <button class="btn plain small" data-act="revoke-device" data-id="${esc(d.id)}">${esc(t("revokeDevice"))}</button>` : ""}</div>`).join("")
+        : ""; })()}
     <div class="pills">${["demo", "testing", "production"].map(m =>
       `<button class="pill ${s.status === m ? "on-" + m : ""}"
         data-act="set-status" data-id="${esc(s.id)}" data-mode="${m}">${m[0].toUpperCase() + m.slice(1)}</button>`).join("")}
@@ -337,6 +361,31 @@ function shopCard(s, compact) {
       <button class="btn danger hold" data-hold="delete-shop" data-id="${esc(s.id)}">
         <span class="fill"></span>${icon("trash")} ${esc(t("delete"))}</button>
     </div>`}
+  </div>`;
+}
+function deviceCard(d) {
+  const shop = shopById(d.shopId);
+  const badgeCls = d.status === "pending" ? "demo" : d.status === "approved" ? "production" : "rose";
+  return `<div class="card">
+    <div class="shop-head">
+      <div class="avatar">${icon("phone")}</div>
+      <div style="flex:1;min-width:0">
+        <div class="shop-name">${esc(d.role === "admin" ? t("admin") : t("user"))} · ${esc(d.username)}
+          ${d.demo ? `<span class="badge demo">${esc(t("demoTag"))}</span>` : ""}</div>
+        <div class="shop-meta">${esc(shop ? shop.name : d.shopId)} · ${esc(d.label || d.deviceId)}</div>
+        <div class="shop-meta">${esc(fmtTime(d.requestedAt))}</div>
+      </div>
+      <span class="badge ${badgeCls}">${esc(t(d.status) || d.status)}</span>
+    </div>
+    ${shop && !shop.deviceAuthReady && d.status === "pending"
+      ? `<div class="banner" style="margin-top:10px">${esc(t("rotateForDevice"))}</div>` : ""}
+    ${d.status === "pending" ? `<div class="sub" style="margin-top:8px">${esc(t("oneDeviceNote"))}</div>
+    <div class="row-btns">
+      <button class="btn" data-act="accept-device" data-id="${esc(d.id)}">${icon("check")} ${esc(t("acceptDevice"))}</button>
+      <button class="btn danger" data-act="reject-device" data-id="${esc(d.id)}">${icon("x")} ${esc(t("rejectDevice"))}</button>
+    </div>` : d.status === "approved" ? `<div class="row-btns">
+      <button class="btn danger" data-act="revoke-device" data-id="${esc(d.id)}">${icon("x")} ${esc(t("revokeDevice"))}</button>
+    </div>` : ""}
   </div>`;
 }
 function requestCard(r) {
@@ -371,6 +420,7 @@ function renderApp(app) {
     body += `<div class="grid2">
       <div class="stat teal"><div class="num">${c.total}</div><div class="lbl">${esc(t("totalShops"))}</div></div>
       <div class="stat rose"><div class="num">${c.pending}</div><div class="lbl">${esc(t("pendingReset"))}</div></div>
+      <div class="stat rose"><div class="num">${c.pendingDevices}</div><div class="lbl">${esc(t("pendingDevices"))}</div></div>
       <div class="stat amber"><div class="num">${c.demo}</div><div class="lbl">Demo</div></div>
       <div class="stat indigo"><div class="num">${c.testing}</div><div class="lbl">Testing</div></div>
       <div class="stat green"><div class="num">${c.production}</div><div class="lbl">Production</div></div>
@@ -380,6 +430,10 @@ function renderApp(app) {
     <div class="card"><h2>${icon("card")} ${esc(t("dueList"))}</h2>
       ${attention.length ? attention.map(s => shopCard(s, true)).join("")
         : `<div class="empty">${esc(t("noDue"))}</div>`}</div>
+    <div class="card"><h2>${icon("phone")} ${esc(t("deviceReqTitle"))}</h2>
+      ${(data.devices || []).filter(d => d.status === "pending").length
+        ? (data.devices || []).filter(d => d.status === "pending").map(deviceCard).join("")
+        : `<div class="empty">${esc(t("noDeviceReq"))}</div>`}</div>
     <div class="card"><h2>${icon("key")} ${esc(t("recentRequests"))}</h2>
       ${pending.length ? pending.map(requestCard).join("")
         : `<div class="empty">${esc(t("noRequests"))}</div>`}</div>`;
@@ -392,6 +446,10 @@ function renderApp(app) {
       ${list.length ? list.map(s => shopCard(s)).join("")
         : `<div class="card"><div class="empty">${esc(t("noShops"))}</div></div>`}
       <button class="fab" data-act="add-shop">${icon("plus")} ${esc(t("addShop"))}</button>`;
+  } else if (view === "devices") {
+    const all = data.devices || [];
+    body += all.length ? all.map(deviceCard).join("")
+      : `<div class="card"><div class="empty">${esc(t("noDevices"))}</div></div>`;
   } else if (view === "requests") {
     const all = data.requests || [];
     body += all.length ? all.map(requestCard).join("")
@@ -423,9 +481,10 @@ function renderApp(app) {
   app.innerHTML = headerHtml(screen !== "demo") + `<div class="wrap">
     <nav class="tabs">
       ${[["dashboard", "home", t("dashboard")], ["shops", "store", t("shops")],
-         ["requests", "key", t("requests")], ["settings", "gear", t("settings")]]
+         ["requests", "key", t("requests")], ["devices", "phone", t("devices")],
+         ["settings", "gear", t("settings")]]
         .map(([v, ic, label]) => `<button class="tab ${view === v ? "on" : ""}" data-act="tab" data-view="${v}">
-          ${icon(ic)} ${esc(label)}${v === "requests" && c.pending ? `<span class="n">${c.pending}</span>` : ""}</button>`).join("")}
+          ${icon(ic)} ${esc(label)}${v === "requests" && c.pending ? `<span class="n">${c.pending}</span>` : ""}${v === "devices" && c.pendingDevices ? `<span class="n">${c.pendingDevices}</span>` : ""}</button>`).join("")}
     </nav>${body}</div>`;
   const search = document.getElementById("shopSearch");
   if (search) search.addEventListener("input", () => {
@@ -614,6 +673,11 @@ document.addEventListener("click", async e => {
     const out = await mutate("update-shop",
       { shopId: s.id, suspended: !s.suspended });
     if (out) toast(t("queued"));
+  } else if (act === "accept-device" || act === "reject-device" || act === "revoke-device") {
+    if (screen === "demo") return toast(t("demoBanner"));
+    const map = { "accept-device": "approve-device", "reject-device": "reject-device", "revoke-device": "revoke-device" };
+    const out = await mutate(map[act], { deviceId: el.dataset.id });
+    if (out) toast(out.deviceAuthReady === false ? t("rotateForDevice") : t("saved"));
   } else if (act === "approve") {
     approveSheet((data.requests || []).find(r => r.id === el.dataset.id));
   } else if (act === "reject") {

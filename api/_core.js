@@ -20,7 +20,8 @@ import crypto from "node:crypto";
 
 export const MASTER_VERSION = "1.0.0"; // 1.<major>.<minor> rule, same as client
 const STATUSES = ["demo", "testing", "production"];
-const SHOP_ACTIONS = ["heartbeat", "password-reset-request", "poll-commands"];
+const SHOP_ACTIONS = ["heartbeat", "password-reset-request", "poll-commands",
+  "device-auth-request", "device-auth-status"];
 const MAX_BODY_BYTES = 32 * 1024;
 const SESSION_MS = 12 * 60 * 60 * 1000;
 
@@ -53,6 +54,24 @@ function generateShopId(existing) {
   throw new Error("id_generation_failed");
 }
 const generateSecret = () => "mks_" + crypto.randomBytes(24).toString("base64url");
+/* Device-token signing key, derived from the shop secret. The client
+   derives the same key from its MASTERKHATA_SHOP_SECRET env and
+   verifies tokens locally; here only this derived key is stored
+   (server-side Neon state, NEVER in any dashboard payload), never
+   the secret itself. Shops created before device authorization have
+   no signingKey — md must rotate their secret once. */
+const deviceSigningKey = secret => crypto.createHmac("sha256", String(secret))
+  .update("masterkhata-device-token").digest("hex");
+const DEVICE_TOKEN_MS = 30 * 24 * 60 * 60 * 1000;
+function issueDeviceToken(shop, dev) {
+  const payload = Buffer.from(JSON.stringify({
+    shopId: shop.id, role: dev.role, username: dev.username,
+    deviceId: dev.deviceId, ver: dev.ver, exp: Date.now() + DEVICE_TOKEN_MS
+  })).toString("base64url");
+  const sig = crypto.createHmac("sha256", Buffer.from(shop.signingKey, "hex"))
+    .update("v1." + payload).digest("base64url");
+  return "v1." + payload + "." + sig;
+}
 function generateTempPassword() {
   const chars = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
   let out = "";
@@ -61,7 +80,7 @@ function generateTempPassword() {
 }
 
 /* ---------- state ---------- */
-function emptyState() { return { shops: [], requests: [], commands: [], audit: [] }; }
+function emptyState() { return { shops: [], requests: [], commands: [], audit: [], devices: [] }; }
 function demoState() {
   const today = new Date();
   const d = off => {
@@ -74,12 +93,19 @@ function demoState() {
       siteUrl: "https://demo-shop.example.com", secretHash: sha256("demo-secret-1"),
       status: "production", reportedStatus: "production", version: "1.0.0",
       lastPaymentDate: d(-25), nextPaymentDate: d(5),
-      lastActiveAt: nowIso(), suspended: false, demo: true, createdAt: nowIso() },
+      lastActiveAt: nowIso(), suspended: false, demo: true, createdAt: nowIso(),
+      signingKey: deviceSigningKey("demo-secret-1") },
     { id: "MK-TEST-BBBB", name: "Demo Gadget House", ownerPhone: "01XXX-XXXXXX",
       siteUrl: "https://demo-gadget.example.com", secretHash: sha256("demo-secret-2"),
       status: "testing", reportedStatus: "testing", version: "1.0.0",
       lastPaymentDate: "", nextPaymentDate: d(-3),
-      lastActiveAt: nowIso(), suspended: false, demo: true, createdAt: nowIso() }
+      lastActiveAt: nowIso(), suspended: false, demo: true, createdAt: nowIso(),
+      signingKey: deviceSigningKey("demo-secret-2") }
+  ];
+  st.devices = [
+    { id: uid("dev_"), shopId: st.shops[0].id, role: "user", username: "Demo Staff",
+      deviceId: "demo-device-1", label: "Demo phone", status: "pending", ver: 1,
+      requestedAt: nowIso(), approvedAt: "", lastSeen: nowIso(), demo: true }
   ];
   st.requests = [
     { id: uid("req_"), shopId: st.shops[0].id, role: "user", username: "Demo Staff",
@@ -90,7 +116,7 @@ function demoState() {
 function normaliseState(raw) {
   const st = emptyState();
   if (!isObj(raw)) return st;
-  for (const k of ["shops", "requests", "commands", "audit"])
+  for (const k of ["shops", "requests", "commands", "audit", "devices"])
     if (Array.isArray(raw[k])) st[k] = raw[k].filter(isObj);
   return st;
 }
@@ -141,7 +167,14 @@ const publicShop = s => ({
   status: s.status, reportedStatus: s.reportedStatus || "", reportedName: s.reportedName || "",
   version: s.version || "", lastPaymentDate: s.lastPaymentDate || "",
   nextPaymentDate: s.nextPaymentDate || "", lastActiveAt: s.lastActiveAt || "",
-  suspended: !!s.suspended, demo: !!s.demo, createdAt: s.createdAt || ""
+  suspended: !!s.suspended, demo: !!s.demo, createdAt: s.createdAt || "",
+  deviceAuthReady: !!s.signingKey
+});
+const publicDevice = d => ({
+  id: d.id, shopId: d.shopId, role: d.role, username: d.username,
+  deviceId: d.deviceId, label: d.label || "", status: d.status, ver: d.ver,
+  requestedAt: d.requestedAt || "", approvedAt: d.approvedAt || "",
+  lastSeen: d.lastSeen || "", demo: !!d.demo
 });
 const publicCommand = c => ({
   id: c.id, shopId: c.shopId, type: c.type, status: c.status,
@@ -264,6 +297,50 @@ export function createMasterAdminHandler({ env, getSql }) {
           return send(200, { ok: true, requestId: reqRow.id });
         }
 
+        if (action === "device-auth-request" || action === "device-auth-status") {
+          const role = body.role === "user" ? "user" : body.role === "admin" ? "admin" : "";
+          if (!role) return send(400, { error: "invalid_role" });
+          const username = clean(body.username, 80) || (role === "admin" ? "Admin" : "");
+          if (!username) return send(400, { error: "username_required" });
+          const deviceId = clean(body.deviceId, 80);
+          if (!deviceId) return send(400, { error: "device_id_required" });
+          const label = clean(body.deviceLabel, 80);
+          shop.lastActiveAt = nowIso();
+          if (!Array.isArray(state.devices)) state.devices = [];
+          let dev = state.devices.find(d => d.shopId === shop.id &&
+            d.role === role && d.username === username && d.deviceId === deviceId);
+          if (!dev) {
+            if (action === "device-auth-status") {
+              await save();
+              return send(200, { ok: true, status: "unknown" });
+            }
+            dev = { id: uid("dev_"), shopId: shop.id, role, username, deviceId,
+              label, status: "pending", ver: 1, requestedAt: nowIso(),
+              approvedAt: "", lastSeen: nowIso() };
+            state.devices.unshift(dev);
+            audit(state, "device-request",
+              shop.name + " · " + role + " · " + username + " · " + (label || deviceId));
+          } else {
+            dev.lastSeen = nowIso();
+            if (label) dev.label = label;
+            /* A rejected device asking again goes back to pending so
+               md can reconsider; revoked (replaced) stays revoked
+               until md approves it in the dashboard. */
+            if (action === "device-auth-request" && dev.status === "rejected") {
+              dev.status = "pending"; dev.requestedAt = nowIso();
+            }
+          }
+          await save();
+          if (dev.status === "approved") {
+            if (!shop.signingKey)
+              return send(200, { ok: true, status: "approved", deviceToken: "",
+                note: "rotate_secret_for_device_auth" });
+            return send(200, { ok: true, status: "approved",
+              deviceToken: issueDeviceToken(shop, dev) });
+          }
+          return send(200, { ok: true, status: dev.status });
+        }
+
         /* poll-commands */
         shop.lastActiveAt = nowIso();
         const queued = state.commands.filter(
@@ -304,6 +381,7 @@ export function createMasterAdminHandler({ env, getSql }) {
         return send(200, { ok: true, version: MASTER_VERSION, persistent,
           shops: state.shops.map(publicShop),
           requests: state.requests.slice(0, 100),
+          devices: (state.devices || []).slice(0, 200).map(publicDevice),
           commands: state.commands.slice(-50).map(publicCommand),
           audit: state.audit.slice(0, 50) });
       }
@@ -320,6 +398,7 @@ export function createMasterAdminHandler({ env, getSql }) {
         const status = STATUSES.includes(body.status) ? body.status : "demo";
         const shop = { id, name, ownerPhone: clean(body.ownerPhone, 40),
           siteUrl: clean(body.siteUrl, 200), secretHash: sha256(secret),
+          signingKey: deviceSigningKey(secret),
           status, reportedStatus: "", reportedName: "", version: "",
           lastPaymentDate: validDate(body.lastPaymentDate) ? body.lastPaymentDate : "",
           nextPaymentDate: validDate(body.nextPaymentDate) ? body.nextPaymentDate : "",
@@ -373,6 +452,10 @@ export function createMasterAdminHandler({ env, getSql }) {
         if (!shop) return send(404, { error: "shop_not_found" });
         const secret = generateSecret();
         shop.secretHash = sha256(secret);
+        shop.signingKey = deviceSigningKey(secret);
+        /* Old tokens die with the old secret: bump every device ver. */
+        for (const d of (state.devices || []))
+          if (d.shopId === shop.id && d.status === "approved") d.ver++;
         audit(state, "rotate-secret", shop.name);
         await save();
         return send(200, { ok: true, shopSecret: secret });
@@ -385,9 +468,48 @@ export function createMasterAdminHandler({ env, getSql }) {
         state.shops = state.shops.filter(s => s.id !== id);
         state.requests = state.requests.filter(r => r.shopId !== id);
         state.commands = state.commands.filter(c => c.shopId !== id);
+        state.devices = (state.devices || []).filter(d => d.shopId !== id);
         audit(state, "delete-shop", shop.name + " · " + id);
         await save();
         return send(200, { ok: true });
+      }
+
+      if (action === "approve-device" || action === "reject-device" ||
+          action === "revoke-device") {
+        if (!Array.isArray(state.devices)) state.devices = [];
+        const dev = state.devices.find(d => d.id === clean(body.deviceId, 60));
+        if (!dev) return send(404, { error: "device_not_found" });
+        const shop = shopById(dev.shopId);
+        if (action === "reject-device") {
+          dev.status = "rejected";
+          audit(state, "device-rejected",
+            (shop ? shop.name : dev.shopId) + " · " + dev.username);
+          await save();
+          return send(200, { ok: true });
+        }
+        if (action === "revoke-device") {
+          dev.status = "revoked"; dev.ver++;
+          audit(state, "device-revoked",
+            (shop ? shop.name : dev.shopId) + " · " + dev.username);
+          await save();
+          return send(200, { ok: true });
+        }
+        /* Approve: ONE approved device per shop+role+username — the
+           previous phone is revoked and its token version dies. */
+        for (const d of state.devices) {
+          if (d !== dev && d.shopId === dev.shopId && d.role === dev.role &&
+              d.username === dev.username && d.status === "approved") {
+            d.status = "revoked"; d.ver++;
+          }
+        }
+        dev.status = "approved"; dev.ver++;
+        dev.approvedAt = nowIso();
+        audit(state, "device-approved",
+          (shop ? shop.name : dev.shopId) + " · " + dev.role + " · " +
+          dev.username + " · " + (dev.label || dev.deviceId));
+        await save();
+        return send(200, { ok: true,
+          deviceAuthReady: !!(shop && shop.signingKey) });
       }
 
       if (action === "approve-reset" || action === "reject-reset") {

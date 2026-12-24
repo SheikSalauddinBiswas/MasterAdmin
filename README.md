@@ -80,3 +80,27 @@ MasterAdmin/
 Data একটাই jsonb row-তে থাকে (`masteradmin_state` table, Neon-এ নিজে তৈরি হয়) —
 client software-এর মতোই simple। Shop secret আর temporary password কখনো plain
 আকারে dashboard-এ ফেরত আসে না।
+
+## Device authorization
+
+Staff/admin নতুন phone থেকে login করলে shop software
+`device-auth-request` পাঠায় — dashboard-এর **Device requests** tab-এ
+pending দেখাবে (shop, role/username, device label, সময়)। **Accept**
+করলে ওই device-এর জন্য signed token (`v1.<payload>.<HMAC>`, ৩০ দিন)
+issue হয়, shop পরের status poll-এ token পেয়ে auto-set করে নেয় —
+আলাদা API key type করতে হয় না।
+
+- **এক ID-তে একটাই approved device** (shop+role+username অনুযায়ী):
+  একই ID দিয়ে অন্য phone login করলে আবার pending আসবে; নতুনটা
+  accept করলে আগের phone **revoked** হয়ে যাবে, তার token আর চলবে না।
+- Reject করলে device rejected থাকে (আবার request করলে pending হবে);
+  approved device যেকোনো সময় **Revoke** করা যাবে — shop card-এও
+  device list + revoke আছে।
+- Token signing key shop secret থেকে derive করা
+  (`HMAC(secret, "masterkhata-device-token")`) — client নিজের
+  `MASTERKHATA_SHOP_SECRET` দিয়ে verify করে। Secret নিজে কখনো store
+  হয় না, শুধু derived signing key server-side (Neon state) থাকে,
+  dashboard payload-এ কখনো যায় না।
+- ⚠️ **আগে তৈরি করা shop**-এ signing key নেই — device authorization
+  চালু করতে ওই shop-এর **secret একবার rotate** করে client env-এ
+  নতুন secret বসাতে হবে (dashboard-এ warning দেখাবে)।
