@@ -90,9 +90,13 @@ pending দেখাবে (shop, role/username, device label, সময়)। 
 issue হয়, shop পরের status poll-এ token পেয়ে auto-set করে নেয় —
 আলাদা API key type করতে হয় না।
 
-- **এক ID-তে একটাই approved device** (shop+role+username অনুযায়ী):
-  একই ID দিয়ে অন্য phone login করলে আবার pending আসবে; নতুনটা
-  accept করলে আগের phone **revoked** হয়ে যাবে, তার token আর চলবে না।
+- **Device limit: Admin ২টি, Staff/User ১টি** (shop+role+username
+  অনুযায়ী): admin-এর ২টা phone একসাথে authorized থাকতে পারে; ৩য়
+  phone accept করলে সবচেয়ে পুরনো approved phone **revoked** হবে।
+  Staff-এর ক্ষেত্রে নতুন phone accept করলেই আগেরটা revoked হবে।
+  একই ID দিয়ে অন্য phone login করলে আবার pending আসবে, revoked
+  phone-এর token আর চলবে না। Dashboard-এ device list-এ approved
+  count ও limit (Admin 2 / Staff 1) দেখাবে।
 - Reject করলে device rejected থাকে (আবার request করলে pending হবে);
   approved device যেকোনো সময় **Revoke** করা যাবে — shop card-এও
   device list + revoke আছে।

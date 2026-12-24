@@ -56,6 +56,10 @@ const STR = {
     revoked: "Revoked", unknown: "Unknown", deviceOf: "Device",
     rotateForDevice: "Rotate the shop secret once to enable device authorization for this shop.",
     oneDeviceNote: "Accepting a new phone revokes the previous phone for the same ID.",
+    deviceLimit: "Admin: 2 devices · Staff: 1 device",
+    adminDeviceNote: "Admin can keep 2 authorized devices. Accepting a 3rd phone revokes the oldest one.",
+    staffDeviceNote: "Staff can keep 1 authorized device. Accepting a new phone revokes the previous phone.",
+    approvedCount: "approved",
     addShopTitle: "Add client shop", editShopTitle: "Edit shop",
     nameRequired: "Shop name is required",
     setupSteps: [
@@ -116,6 +120,10 @@ const STR = {
     revoked: "Revoked", unknown: "Unknown", deviceOf: "Device",
     rotateForDevice: "এই shop-এ device authorization চালু করতে secret একবার rotate করুন।",
     oneDeviceNote: "নতুন phone accept করলে একই ID-র আগের phone-এর authorization চলে যাবে।",
+    deviceLimit: "Admin: ২টি device · Staff: ১টি device",
+    adminDeviceNote: "Admin ২টি authorized device রাখতে পারবেন। ৩য় phone accept করলে সবচেয়ে পুরনোটার authorization চলে যাবে।",
+    staffDeviceNote: "Staff ১টি authorized device রাখতে পারবে। নতুন phone accept করলে আগের phone-এর authorization চলে যাবে।",
+    approvedCount: "approved",
     addShopTitle: "Client shop যোগ করুন", editShopTitle: "Shop edit",
     nameRequired: "Shop-এর নাম দিতেই হবে",
     setupSteps: [
@@ -345,7 +353,8 @@ function shopCard(s, compact) {
     ${mismatch ? `<div class="banner" style="margin-top:10px">${esc(t("reported"))}: ${esc(s.reportedStatus)} — ${esc(t("modeMismatch"))}</div>` : ""}
     ${compact ? "" : `
     ${(() => { const devs = (data.devices || []).filter(d => d.shopId === s.id);
-      return devs.length ? `<div class="sub" style="margin-top:10px">${icon("phone")} ${esc(t("deviceList"))}</div>` +
+      const approvedN = devs.filter(d => d.status === "approved").length;
+      return devs.length ? `<div class="sub" style="margin-top:10px">${icon("phone")} ${esc(t("deviceList"))} (${approvedN} ${esc(t("approvedCount"))} / ${devs.length}) · ${esc(t("deviceLimit"))}</div>` +
         devs.map(d => `<div class="shop-meta">${esc(d.role === "admin" ? t("admin") : t("user"))} · ${esc(d.username)} · ${esc(d.label || d.deviceId)} · <span class="badge ${d.status === "approved" ? "production" : d.status === "pending" ? "demo" : "rose"}">${esc(t(d.status) || d.status)}</span>${d.status === "approved" ? ` <button class="btn plain small" data-act="revoke-device" data-id="${esc(d.id)}">${esc(t("revokeDevice"))}</button>` : ""}</div>`).join("")
         : ""; })()}
     <div class="pills">${["demo", "testing", "production"].map(m =>
@@ -365,6 +374,10 @@ function shopCard(s, compact) {
 }
 function deviceCard(d) {
   const shop = shopById(d.shopId);
+  const limit = d.role === "admin" ? 2 : 1;
+  const approvedN = (data.devices || []).filter(x => x.shopId === d.shopId &&
+    x.role === d.role && x.username === d.username &&
+    x.status === "approved").length;
   const badgeCls = d.status === "pending" ? "demo" : d.status === "approved" ? "production" : "rose";
   return `<div class="card">
     <div class="shop-head">
@@ -373,13 +386,13 @@ function deviceCard(d) {
         <div class="shop-name">${esc(d.role === "admin" ? t("admin") : t("user"))} · ${esc(d.username)}
           ${d.demo ? `<span class="badge demo">${esc(t("demoTag"))}</span>` : ""}</div>
         <div class="shop-meta">${esc(shop ? shop.name : d.shopId)} · ${esc(d.label || d.deviceId)}</div>
-        <div class="shop-meta">${esc(fmtTime(d.requestedAt))}</div>
+        <div class="shop-meta">${esc(fmtTime(d.requestedAt))} · ${approvedN}/${limit} ${esc(t("approvedCount"))} · ${esc(t("deviceLimit"))}</div>
       </div>
       <span class="badge ${badgeCls}">${esc(t(d.status) || d.status)}</span>
     </div>
     ${shop && !shop.deviceAuthReady && d.status === "pending"
       ? `<div class="banner" style="margin-top:10px">${esc(t("rotateForDevice"))}</div>` : ""}
-    ${d.status === "pending" ? `<div class="sub" style="margin-top:8px">${esc(t("oneDeviceNote"))}</div>
+    ${d.status === "pending" ? `<div class="sub" style="margin-top:8px">${esc(t(d.role === "admin" ? "adminDeviceNote" : "staffDeviceNote"))}</div>
     <div class="row-btns">
       <button class="btn" data-act="accept-device" data-id="${esc(d.id)}">${icon("check")} ${esc(t("acceptDevice"))}</button>
       <button class="btn danger" data-act="reject-device" data-id="${esc(d.id)}">${icon("x")} ${esc(t("rejectDevice"))}</button>

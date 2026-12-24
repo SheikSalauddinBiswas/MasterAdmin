@@ -494,13 +494,23 @@ export function createMasterAdminHandler({ env, getSql }) {
           await save();
           return send(200, { ok: true });
         }
-        /* Approve: ONE approved device per shop+role+username — the
-           previous phone is revoked and its token version dies. */
-        for (const d of state.devices) {
-          if (d !== dev && d.shopId === dev.shopId && d.role === dev.role &&
-              d.username === dev.username && d.status === "approved") {
-            d.status = "revoked"; d.ver++;
-          }
+        /* Approve: device limit per shop+role+username — admin keeps
+           up to 2 approved devices, staff/user only 1. Accepting over
+           the limit revokes the oldest approved phone(s) first. */
+        const deviceLimit = dev.role === "admin" ? 2 : 1;
+        const approvedOthers = state.devices
+          .filter(d => d !== dev && d.shopId === dev.shopId &&
+            d.role === dev.role && d.username === dev.username &&
+            d.status === "approved")
+          .sort((a, b) => String(a.approvedAt || a.requestedAt || "")
+            .localeCompare(String(b.approvedAt || b.requestedAt || "")));
+        while (approvedOthers.length >= deviceLimit) {
+          const oldest = approvedOthers.shift();
+          oldest.status = "revoked"; oldest.ver++;
+          audit(state, "device-revoked",
+            (shop ? shop.name : dev.shopId) + " · " + oldest.username +
+            " · " + (oldest.label || oldest.deviceId) +
+            " · device limit");
         }
         dev.status = "approved"; dev.ver++;
         dev.approvedAt = nowIso();
