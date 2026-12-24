@@ -289,3 +289,19 @@ html[data-theme="dark"]{
   .tab.has-pending .ic,.tab.has-pending .n,
   .stat.has-pending .stat-ic .ic,.badge.blink-badge{animation:none}
 }
+
+/* devices grouped under client name: dropdown accordion (md) */
+.device-group{padding:10px 12px}
+.device-group.in-shop{margin-top:12px;border:1px solid var(--border);border-radius:16px;background:var(--bg)}
+.device-group-head{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:4px 2px;min-height:52px}
+.device-group-head .dg-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.device-group-head .shop-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dg-chev{display:grid;place-items:center;color:var(--muted);transition:transform .2s;flex:0 0 auto}
+.dg-chev .ic{width:20px;height:20px}
+.dg-chev.open{transform:rotate(180deg)}
+.device-group-body{margin-top:8px;display:flex;flex-direction:column;gap:10px}
+.device-item{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px}
+.device-group.in-shop .device-item{background:var(--card)}
+.device-model{font-weight:800;font-size:18px;line-height:1.25;word-break:break-word}
+.device-who{font-size:13.5px;font-weight:600;color:var(--text);opacity:.85;margin-top:2px}
+@media (prefers-reduced-motion:reduce){.dg-chev{transition:none}}

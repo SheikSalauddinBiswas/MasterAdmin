@@ -61,6 +61,9 @@ const STR = {
     staffDeviceNote: "Staff can keep 1 authorized device. Accepting a new phone revokes the previous phone.",
     approvedCount: "approved",
     reAllowDevice: "Re-allow device",
+    searchDevice: "Search client / device / user…",
+    pendingCount: "pending", devicesCount: "devices",
+    tapForDevices: "Tap to see devices",
     modeOnlyMaster: "Demo / Testing / Production can only be changed from Master Admin — the shop software cannot change it.",
     backups: "Backup requests", pendingBackup: "Pending backup",
     backupReqTitle: "Pending backup requests", noBackupReq: "No pending backup requests",
@@ -138,6 +141,9 @@ const STR = {
     staffDeviceNote: "Staff ১টি authorized device রাখতে পারবে। নতুন phone accept করলে আগের phone-এর authorization চলে যাবে।",
     approvedCount: "approved",
     reAllowDevice: "Device আবার allow করুন",
+    searchDevice: "Client / device / user search…",
+    pendingCount: "pending", devicesCount: "device",
+    tapForDevices: "Device দেখতে tap করুন",
     modeOnlyMaster: "Demo / Testing / Production শুধু Master Admin থেকে বদলানো যাবে — shop software থেকে বদলানো যাবে না।",
     backups: "Backup request", pendingBackup: "Pending backup",
     backupReqTitle: "Pending backup request", noBackupReq: "Pending backup request নেই",
@@ -169,6 +175,8 @@ let view = "dashboard"; // dashboard | shops | requests | settings
 let screen = "loading"; // loading | setup | login | app | demo
 let data = null;        // dashboard payload
 let searchQ = "";
+let deviceSearchQ = "";
+let deviceGroupOpen = {}; // "context:shopId" -> bool; unset = pending groups open
 let checkResults = {}; // shopId -> last check-shop result
 let checkingShop = "";
 let tabScrollLeft = 0; // preserved across re-renders so slid tab bar stays put
@@ -197,6 +205,7 @@ const ICONS = {
   phone:'<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
   copy:'<rect x="9" y="9" width="11.5" height="11.5" rx="2.5"/><path d="M5.5 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v.5"/>',
   download:'<path d="M12 3.5v11M7.5 10.5 12 15l4.5-4.5M4 19.5h16"/>'
+  ,chevron:'<path d="m6 9.5 6 6 6-6"/>'
 };
 function icon(name, cls) {
   return '<svg class="ic ' + (cls || "") + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || ICONS.info) + '</svg>';
@@ -400,11 +409,7 @@ function shopCard(s, compact) {
     </div>
     ${mismatch ? `<div class="banner" style="margin-top:10px">${esc(t("reported"))}: ${esc(s.reportedStatus)} — ${esc(t("modeMismatch"))}</div>` : ""}
     ${compact ? "" : `
-    ${(() => { const devs = (data.devices || []).filter(d => d.shopId === s.id);
-      const approvedN = devs.filter(d => d.status === "approved").length;
-      return devs.length ? `<div class="sub" style="margin-top:10px">${icon("phone")} ${esc(t("deviceList"))} (${approvedN} ${esc(t("approvedCount"))} / ${devs.length}) · ${esc(t("deviceLimit"))}</div>` +
-        devs.map(d => `<div class="shop-meta">${esc(d.role === "admin" ? t("admin") : t("user"))} · ${esc(d.username)} · ${esc(d.label || d.deviceId)} · <span class="badge ${d.status === "approved" ? "production" : d.status === "pending" ? "demo" : "rose"}">${esc(t(d.status) || d.status)}</span>${d.status === "approved" ? ` <button class="btn plain small" data-act="revoke-device" data-id="${esc(d.id)}">${esc(t("revokeDevice"))}</button>` : (d.status === "revoked" || d.status === "rejected") ? ` <button class="btn plain small" data-act="accept-device" data-id="${esc(d.id)}">${esc(t("reAllowDevice"))}</button>` : ""}</div>`).join("")
-        : ""; })()}
+    ${deviceGroupsHtml((data.devices || []).filter(d => d.shopId === s.id), "shop", true)}
     <div class="pills">${["demo", "testing", "production"].map(m =>
       `<button class="pill ${s.status === m ? "on-" + m : ""}"
         data-act="set-status" data-id="${esc(s.id)}" data-mode="${m}">${m[0].toUpperCase() + m.slice(1)}</button>`).join("")}
@@ -429,20 +434,20 @@ function shopCard(s, compact) {
     </div>`}
   </div>`;
 }
-function deviceCard(d) {
+function deviceCard(d, nested) {
   const shop = shopById(d.shopId);
   const limit = d.role === "admin" ? 2 : 1;
   const approvedN = (data.devices || []).filter(x => x.shopId === d.shopId &&
     x.role === d.role && x.username === d.username &&
     x.status === "approved").length;
   const badgeCls = d.status === "pending" ? "violet blink-badge" : d.status === "approved" ? "production" : "rose";
-  return `<div class="card">
+  return `<div class="${nested ? "device-item" : "card"}">
     <div class="shop-head">
       <div class="avatar violet">${icon("phone")}</div>
       <div style="flex:1;min-width:0">
-        <div class="shop-name">${esc(d.role === "admin" ? t("admin") : t("user"))} · ${esc(d.username)}
+        <div class="device-model">${esc(d.label || d.deviceId)}
           ${d.demo ? `<span class="badge demo">${esc(t("demoTag"))}</span>` : ""}</div>
-        <div class="shop-meta">${esc(shop ? shop.name : d.shopId)} · ${esc(d.label || d.deviceId)}</div>
+        <div class="shop-meta device-who">${esc(d.role === "admin" ? t("admin") : t("user"))} · ${esc(d.username)}${nested ? "" : " · " + esc(shop ? shop.name : d.shopId)}</div>
         <div class="shop-meta">${esc(fmtTime(d.requestedAt))} · ${approvedN}/${limit} ${esc(t("approvedCount"))} · ${esc(t("deviceLimit"))}</div>
       </div>
       <span class="badge ${badgeCls}">${esc(t(d.status) || d.status)}</span>
@@ -459,6 +464,52 @@ function deviceCard(d) {
       <button class="btn" data-act="accept-device" data-id="${esc(d.id)}">${icon("check")} ${esc(t("reAllowDevice"))}</button>
     </div>`}
   </div>`;
+}
+
+/* Devices grouped under each client/shop as a dropdown accordion, so
+   the list stays short when there are many clients (md). Pending groups
+   auto-expand; tapping the client name toggles. */
+function deviceGroupsHtml(devices, context, inShopCard) {
+  if (!devices.length) return "";
+  const groups = new Map();
+  for (const d of devices) {
+    if (!groups.has(d.shopId)) groups.set(d.shopId, []);
+    groups.get(d.shopId).push(d);
+  }
+  const order = { pending: 0, approved: 1, rejected: 2, revoked: 3 };
+  const sorted = [...groups.entries()].sort((a, b) => {
+    const pa = a[1].some(d => d.status === "pending") ? 0 : 1;
+    const pb = b[1].some(d => d.status === "pending") ? 0 : 1;
+    if (pa !== pb) return pa - pb;
+    const na = (shopById(a[0]) || {}).name || a[0];
+    const nb = (shopById(b[0]) || {}).name || b[0];
+    return na.localeCompare(nb);
+  });
+  return sorted.map(([shopId, devs]) => {
+    const shop = shopById(shopId);
+    const pendingN = devs.filter(d => d.status === "pending").length;
+    const approvedN = devs.filter(d => d.status === "approved").length;
+    const key = context + ":" + shopId;
+    const searching = context === "devices" && deviceSearchQ.trim();
+    const open = searching ? true
+      : (key in deviceGroupOpen ? deviceGroupOpen[key] : pendingN > 0);
+    const items = [...devs].sort((a, b) =>
+      (order[a.status] ?? 9) - (order[b.status] ?? 9) ||
+      String(b.requestedAt || "").localeCompare(String(a.requestedAt || "")));
+    return `<div class="${inShopCard ? "device-group in-shop" : "card device-group"}">
+      <button type="button" class="device-group-head" data-act="toggle-device-group"
+        data-key="${esc(key)}" data-pending="${pendingN}" aria-expanded="${open}">
+        <span class="avatar">${esc(((shop && shop.name) || "?").trim()[0].toUpperCase())}</span>
+        <span class="dg-main">
+          <span class="shop-name">${esc(shop ? shop.name : shopId)}</span>
+          <span class="shop-meta">${devs.length} ${esc(t("devicesCount"))} · ${approvedN} ${esc(t("approvedCount"))}${open ? "" : " · " + esc(t("tapForDevices"))}</span>
+        </span>
+        ${pendingN ? `<span class="badge violet blink-badge">${pendingN} ${esc(t("pendingCount"))}</span>` : ""}
+        <span class="dg-chev ${open ? "open" : ""}">${icon("chevron")}</span>
+      </button>
+      ${open ? `<div class="device-group-body">${items.map(d => deviceCard(d, true)).join("")}</div>` : ""}
+    </div>`;
+  }).join("");
 }
 function backupCard(b) {
   const shop = shopById(b.shopId);
@@ -527,7 +578,7 @@ function renderApp(app) {
         : `<div class="empty">${esc(t("noDue"))}</div>`}</div>
     <div class="card"><h2 class="c-violet">${icon("phone")} ${esc(t("deviceReqTitle"))}</h2>
       ${(data.devices || []).filter(d => d.status === "pending").length
-        ? (data.devices || []).filter(d => d.status === "pending").map(deviceCard).join("")
+        ? deviceGroupsHtml((data.devices || []).filter(d => d.status === "pending"), "dashboard", true)
         : `<div class="empty">${esc(t("noDeviceReq"))}</div>`}</div>
     <div class="card"><h2 class="c-orange">${icon("download")} ${esc(t("backupReqTitle"))}</h2>
       ${(data.backupRequests || []).filter(b => b.status === "pending").length
@@ -546,9 +597,18 @@ function renderApp(app) {
         : `<div class="card"><div class="empty">${esc(t("noShops"))}</div></div>`}
       <button class="fab" data-act="add-shop">${icon("plus")} ${esc(t("addShop"))}</button>`;
   } else if (view === "devices") {
-    const all = data.devices || [];
-    body += all.length ? all.map(deviceCard).join("")
-      : `<div class="card"><div class="empty">${esc(t("noDevices"))}</div></div>`;
+    const q = deviceSearchQ.trim().toLowerCase();
+    const all = (data.devices || []).filter(d => {
+      if (!q) return true;
+      const shop = shopById(d.shopId);
+      return ((shop ? shop.name + " " + shop.id : d.shopId) + " " +
+        (d.label || "") + " " + d.username + " " + d.role + " " + d.status)
+        .toLowerCase().includes(q);
+    });
+    body += `<div class="search"><span class="s-ico">${icon("search")}</span>
+      <input id="deviceSearch" placeholder="${esc(t("searchDevice"))}" value="${esc(deviceSearchQ)}"></div>` +
+      (all.length ? deviceGroupsHtml(all, "devices")
+        : `<div class="card"><div class="empty">${esc(t("noDevices"))}</div></div>`);
   } else if (view === "backups") {
     const all = data.backupRequests || [];
     body += all.length ? all.map(backupCard).join("")
@@ -605,13 +665,16 @@ function renderApp(app) {
       tabScrollLeft = tabsEl.scrollLeft;
     }
   }
-  const search = document.getElementById("shopSearch");
-  if (search) search.addEventListener("input", () => {
-    searchQ = search.value;
-    const pos = search.selectionStart;
-    render();
-    const again = document.getElementById("shopSearch");
-    if (again) { again.focus(); again.setSelectionRange(pos, pos); }
+  [["shopSearch", v => { searchQ = v; }],
+   ["deviceSearch", v => { deviceSearchQ = v; }]].forEach(([id, set]) => {
+    const search = document.getElementById(id);
+    if (search) search.addEventListener("input", () => {
+      set(search.value);
+      const pos = search.selectionStart;
+      render();
+      const again = document.getElementById(id);
+      if (again) { again.focus(); again.setSelectionRange(pos, pos); }
+    });
   });
 }
 
@@ -785,6 +848,13 @@ document.addEventListener("click", async e => {
     const out = await mutate("check-shop", { shopId: el.dataset.id });
     checkingShop = "";
     if (out) checkResults[el.dataset.id] = out;
+    render();
+  }
+  else if (act === "toggle-device-group") {
+    const key = el.dataset.key;
+    const cur = key in deviceGroupOpen ? deviceGroupOpen[key]
+      : Number(el.dataset.pending || 0) > 0;
+    deviceGroupOpen[key] = !cur;
     render();
   }
   else if (act === "add-shop") shopFormSheet(null);

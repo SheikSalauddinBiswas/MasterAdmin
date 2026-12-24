@@ -152,3 +152,18 @@ issue হয়, shop পরের status poll-এ token পেয়ে auto-se
   device pending violet, backup orange, reset pink।
 - কোনো request **pending থাকলে** ওই tab/stat-এর icon আর badge
   **blink** করে, যাতে গুরুত্বটা চোখে পড়ে (reduced-motion-এ বন্ধ)।
+
+## Device list client অনুযায়ী dropdown
+
+- **Device requests** tab, Dashboard-এর pending device section আর
+  shop card — তিন জায়গাতেই device গুলো **client/shop-এর নামের নিচে
+  dropdown (accordion)** আকারে থাকে, যাতে অনেক client হলেও list লম্বা
+  না হয়। Client-এর নামে tap করলে ওই client-এর device গুলো খুলবে/
+  বন্ধ হবে; header-এ pending count (blink badge) আর approved count
+  দেখায়। **Pending থাকা client auto-expanded** থাকে, বাকিরা collapsed।
+- Device card-এ **device-এর নাম/model বড় করে** সবার উপরে, তার নিচে
+  role/username, সময়, status আর Accept/Reject/Revoke/Re-allow button —
+  accept করার সময় কোন device তা স্পষ্ট বোঝা যায়।
+- Device requests tab-এ **search** আছে (client নাম/ID, device নাম,
+  username, status) — search করলে মিলে যাওয়া client-এর group নিজে
+  নিজে খুলে যায়।
