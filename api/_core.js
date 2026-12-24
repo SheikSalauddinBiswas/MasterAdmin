@@ -10,9 +10,11 @@
         MASTERADMIN_PASSWORD check. No dashboard data without login,
         and no default password — if the env var is unset the API
         only reports that setup is needed.
-   Data: one jsonb row in Neon when DATABASE_URL is set; otherwise
-   in-memory demo state (sample shops clearly labelled Demo) that
-   resets on cold start — persistence needs DATABASE_URL.
+   Data: one jsonb row in Neon when DATABASE_URL (or its
+   DATABASE_URL_UNPOOLED fallback) is set; otherwise in-memory demo
+   state (sample shops clearly labelled Demo) that resets on cold
+   start. A missing database never blocks login — only a missing
+   MASTERADMIN_PASSWORD shows the setup screen.
    No client stock/customer/NID data ever reaches this server. */
 import crypto from "node:crypto";
 
@@ -150,13 +152,14 @@ const publicCommand = c => ({
 
 /* createMasterAdminHandler({ env, getSql })
    env: { password, sessionSecret }
-   getSql: () => neon sql fn, or null when no DATABASE_URL. */
+   getSql: () => neon sql fn, or null when no database URL is set. */
 export function createMasterAdminHandler({ env, getSql }) {
   let tableReady = null;
   let memoryState = null; // demo mode only
 
   async function loadState() {
-    const sql = getSql ? getSql() : null;
+    let sql = null;
+    try { sql = getSql ? getSql() : null; } catch (e) { sql = null; }
     if (!sql) {
       if (!memoryState) memoryState = demoState();
       return { state: memoryState, persistent: false,
@@ -198,8 +201,12 @@ export function createMasterAdminHandler({ env, getSql }) {
     }
     if (!isObj(body)) return send(400, { error: "invalid_body" });
     const action = clean(body.action, 40);
+    /* Setup lockout ONLY when the master password is missing.
+       No database = login still works, demo/in-memory data with a
+       warning banner (persistent:false) — never a full lockout. */
     const setupNeeded = !env.password;
-    const persistent = !!(getSql && getSql());
+    let persistent = false;
+    try { persistent = !!(getSql && getSql()); } catch (e) { persistent = false; }
 
     try {
       /* ----- public setup/login ----- */

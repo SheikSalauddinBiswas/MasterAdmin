@@ -214,3 +214,14 @@ html[data-theme="dark"] .toast{background:#e8f3f0;color:#0b1417}
   .pill{font-size:12.5px}
   .btn{font-size:13px;padding:10px 8px}
 }
+/* inline SVG icons: consistent size, currentColor, animate on click */
+.ic{width:18px;height:18px;flex:0 0 auto;vertical-align:-3px;transition:transform .18s ease}
+.icon-btn .ic{width:19px;height:19px;vertical-align:0}
+.tab .ic{width:17px;height:17px}
+.card h2 .ic,.sheet h2 .ic{width:19px;height:19px;color:var(--accent)}
+.avatar .ic{width:20px;height:20px;vertical-align:0}
+.search .s-ico{display:grid;place-items:center}
+.search .s-ico .ic{width:19px;height:19px;vertical-align:0}
+button:active .ic{transform:scale(1.18) rotate(-6deg)}
+.tab{display:inline-flex;align-items:center;gap:7px}
+.card h2,.sheet h2{display:flex;align-items:center;gap:8px}

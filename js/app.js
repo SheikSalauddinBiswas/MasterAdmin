@@ -12,12 +12,12 @@ const STR = {
     wrongPassword: "Wrong password — try again",
     setupTitle: "Setup needed", demoPreview: "View demo preview",
     demoBanner: "DEMO preview — sample shops only. Set the env vars below for the real dashboard.",
-    demoDataBanner: "Demo data (no database yet) — add DATABASE_URL in Vercel so shops save permanently.",
+    demoDataBanner: "Demo data (no database yet) — add DATABASE_URL (or DATABASE_URL_UNPOOLED) in Vercel so shops save permanently.",
     dashboard: "Dashboard", shops: "Shops", requests: "Reset requests", settings: "Settings",
     totalShops: "Total shops", pendingReset: "Pending reset",
     paymentDueSoon: "Payment due soon", overdue: "Overdue",
-    dueList: "Payment attention", noDue: "No payment due soon. All good ✓",
-    recentRequests: "Pending password reset requests", noRequests: "No pending reset requests ✓",
+    dueList: "Payment attention", noDue: "No payment due soon. All good",
+    recentRequests: "Pending password reset requests", noRequests: "No pending reset requests",
     addShop: "Add shop", searchShop: "Search shop name / phone / ID…",
     noShops: "No shops yet — add your first client shop.",
     shopName: "Shop name", ownerPhone: "Owner mobile", siteUrl: "Site URL",
@@ -29,7 +29,7 @@ const STR = {
     daysOverdue: "days overdue", suspended: "Suspended", active: "Active",
     suspendShop: "Suspend shop", edit: "Edit", delete: "Delete",
     holdDelete: "Hold 3 seconds to delete", save: "Save", cancel: "Cancel", close: "Close",
-    copy: "Copy", copied: "Copied ✓",
+    copy: "Copy", copied: "Copied",
     secretTitle: "Shop secret — shown only once",
     secretHint: "Put this in the client shop's Vercel env as MASTERKHATA_SHOP_SECRET. It will not be shown again; only its hash is stored here.",
     rotateSecret: "New secret (rotate)",
@@ -40,12 +40,12 @@ const STR = {
     tempHint: "The shop software will receive it on its next command poll. The user logs in with it and sets a new password.",
     requestFrom: "Request from", admin: "Admin", user: "User",
     logout: "Logout", refresh: "Refresh", loading: "Loading…",
-    saved: "Saved ✓", queued: "Saved — command queued for the shop ✓",
+    saved: "Saved", queued: "Saved — command queued for the shop",
     netError: "Could not reach server — check connection and try again",
     sessionExpired: "Session expired — login again",
     about: "About", masterVersion: "Master Admin version",
     persistence: "Database", persistentYes: "Neon connected — data is permanent",
-    persistentNo: "No DATABASE_URL — demo data only, resets on restart",
+    persistentNo: "No database — demo data only, resets on restart",
     linkGuide: "Link a client shop",
     demoTag: "Demo", reported: "Shop reports", modeMismatch: "Mode mismatch — correction queued",
     allRequests: "All requests", pending: "Pending", approved: "Approved", rejected: "Rejected",
@@ -54,7 +54,7 @@ const STR = {
     setupSteps: [
       "Open this project in Vercel → Settings → Environment Variables (Production).",
       "Add MASTERADMIN_PASSWORD with your own strong password (no default password exists).",
-      "Add DATABASE_URL from Neon (Storage → Neon → Connect) so shops save permanently.",
+      "Add DATABASE_URL from Neon (DATABASE_URL_UNPOOLED also works) (Storage → Neon → Connect) so shops save permanently.",
       "Optional: MASTERADMIN_SESSION_SECRET, any long random text.",
       "Redeploy, then login here with that password."
     ]
@@ -65,12 +65,12 @@ const STR = {
     wrongPassword: "Password ভুল — আবার চেষ্টা করুন",
     setupTitle: "Setup দরকার", demoPreview: "Demo preview দেখুন",
     demoBanner: "DEMO preview — শুধু sample shop। আসল dashboard-এর জন্য নিচের env var গুলো বসান।",
-    demoDataBanner: "Demo data (database এখনো নেই) — Vercel-এ DATABASE_URL বসালে shop স্থায়ীভাবে save হবে।",
+    demoDataBanner: "Demo data (database এখনো নেই) — Vercel-এ DATABASE_URL (বা DATABASE_URL_UNPOOLED) বসালে shop স্থায়ীভাবে save হবে।",
     dashboard: "Dashboard", shops: "Shop গুলো", requests: "Reset request", settings: "Settings",
     totalShops: "মোট shop", pendingReset: "Pending reset",
     paymentDueSoon: "Payment কাছাকাছি", overdue: "Overdue",
-    dueList: "Payment-এ নজর দিন", noDue: "কাছাকাছি payment due নেই। সব ঠিক ✓",
-    recentRequests: "Pending password reset request", noRequests: "Pending reset request নেই ✓",
+    dueList: "Payment-এ নজর দিন", noDue: "কাছাকাছি payment due নেই। সব ঠিক",
+    recentRequests: "Pending password reset request", noRequests: "Pending reset request নেই",
     addShop: "Shop যোগ করুন", searchShop: "Shop নাম / মোবাইল / ID search…",
     noShops: "এখনো shop নেই — প্রথম client shop যোগ করুন।",
     shopName: "Shop-এর নাম", ownerPhone: "Owner মোবাইল", siteUrl: "Site URL",
@@ -82,7 +82,7 @@ const STR = {
     daysOverdue: "দিন overdue", suspended: "Suspended", active: "Active",
     suspendShop: "Shop suspend", edit: "Edit", delete: "Delete",
     holdDelete: "মুছতে ৩ সেকেন্ড চেপে ধরুন", save: "Save", cancel: "Cancel", close: "Close",
-    copy: "Copy", copied: "Copy হয়েছে ✓",
+    copy: "Copy", copied: "Copy হয়েছে",
     secretTitle: "Shop secret — একবারই দেখাবে",
     secretHint: "Client shop-এর Vercel env-এ MASTERKHATA_SHOP_SECRET হিসেবে বসান। আবার দেখাবে না; এখানে শুধু hash থাকে।",
     rotateSecret: "নতুন secret (rotate)",
@@ -93,12 +93,12 @@ const STR = {
     tempHint: "Shop software পরের command poll-এ এটা পাবে। User এটা দিয়ে login করে নতুন password বসাবে।",
     requestFrom: "Request এসেছে", admin: "Admin", user: "User",
     logout: "Logout", refresh: "Refresh", loading: "Loading…",
-    saved: "Save হয়েছে ✓", queued: "Save হয়েছে — shop-এর জন্য command queue হয়েছে ✓",
+    saved: "Save হয়েছে", queued: "Save হয়েছে — shop-এর জন্য command queue হয়েছে",
     netError: "Server-এ পৌঁছানো গেল না — connection দেখে আবার চেষ্টা করুন",
     sessionExpired: "Session শেষ — আবার login করুন",
     about: "About", masterVersion: "Master Admin version",
     persistence: "Database", persistentYes: "Neon connected — data স্থায়ী",
-    persistentNo: "DATABASE_URL নেই — শুধু demo data, restart-এ reset হবে",
+    persistentNo: "Database নেই — শুধু demo data, restart-এ reset হবে",
     linkGuide: "Client shop link করা",
     demoTag: "Demo", reported: "Shop জানাচ্ছে", modeMismatch: "Mode মিলছে না — correction queue হয়েছে",
     allRequests: "সব request", pending: "Pending", approved: "Approved", rejected: "Rejected",
@@ -107,7 +107,7 @@ const STR = {
     setupSteps: [
       "Vercel-এ এই project খুলুন → Settings → Environment Variables (Production)।",
       "MASTERADMIN_PASSWORD বসান নিজের শক্ত password দিয়ে (কোনো default password নেই)।",
-      "Neon থেকে DATABASE_URL বসান (Storage → Neon → Connect), যাতে shop স্থায়ীভাবে save হয়।",
+      "Neon থেকে DATABASE_URL বসান (DATABASE_URL_UNPOOLED হলেও চলবে) (Storage → Neon → Connect), যাতে shop স্থায়ীভাবে save হয়।",
       "ঐচ্ছিক: MASTERADMIN_SESSION_SECRET, যেকোনো লম্বা random লেখা।",
       "Redeploy করে ওই password দিয়ে এখানে login করুন।"
     ]
@@ -121,6 +121,34 @@ let view = "dashboard"; // dashboard | shops | requests | settings
 let screen = "loading"; // loading | setup | login | app | demo
 let data = null;        // dashboard payload
 let searchQ = "";
+
+/* Inline SVG line icons (Lucide-style, same as MasterKhata client) —
+   no emoji/tofu glyphs anywhere in the UI. */
+const ICONS = {
+  home:'<path d="m3 10.5 9-7.5 9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/>',
+  store:'<path d="M4 10.5 5.2 4h13.6L20 10.5a3.2 3.2 0 0 1-6.4 0 3.2 3.2 0 0 1-6.4 0A3.2 3.2 0 0 1 4 10.5Z"/><path d="M5.5 13.5V20h13v-6.5M9.5 20v-5h5v5"/>',
+  key:'<circle cx="8" cy="15.5" r="4.5"/><path d="m11.2 12.3 8.3-8.3M16.5 7.5l3 3M13.8 10.2l2.2 2.2"/>',
+  gear:'<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5 5l1.6 1.6M17.4 17.4 19 19M19 5l-1.6 1.6M6.6 17.4 5 19"/>',
+  moon:'<path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11Z"/>',
+  logout:'<path d="M14 4h5.5v16H14"/><path d="m10 8-4 4 4 4M6 12h11"/>',
+  lock:'<rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/><circle cx="12" cy="15.8" r="1.3"/>',
+  edit:'<path d="M16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1 1-4L16.5 4.5Z"/>',
+  trash:'<path d="M4 7h16M9.5 7V4h5v3M6.5 7l1 13.5h9l1-13.5M10 11v6M14 11v6"/>',
+  check:'<path d="m4.5 12.5 5 5 10-11"/>',
+  x:'<path d="m6 6 12 12M18 6 6 18"/>',
+  card:'<rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M2.5 10h19M6 15h4"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4.6-4.6"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6h.01"/>',
+  link:'<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 1 0-6.4-6.4l-1.5 1.5"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 1 0 6.4 6.4l1.5-1.5"/>',
+  refresh:'<path d="M20.5 12a8.5 8.5 0 1 1-2.5-6"/><path d="M20.5 3.5v5h-5"/>',
+  copy:'<rect x="9" y="9" width="11.5" height="11.5" rx="2.5"/><path d="M5.5 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v.5"/>'
+};
+function icon(name, cls) {
+  return '<svg class="ic ' + (cls || "") + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || ICONS.info) + '</svg>';
+}
+
 const t = k => (STR[lang] && STR[lang][k]) || STR.en[k] || k;
 const esc = v => String(v == null ? "" : v).replace(/[&<>"']/g,
   c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -212,8 +240,8 @@ function headerHtml(showLogout) {
     <div><h1>${esc(t("title"))}</h1><div class="sub">${esc(t("sub"))} · v${MASTER_VERSION}</div></div>
     <div class="spacer"></div>
     <button class="icon-btn" data-act="lang" aria-label="Language">${lang === "bn" ? "EN" : "বাং"}</button>
-    <button class="icon-btn" data-act="theme" aria-label="Day/Night">${theme === "dark" ? "☀" : "☾"}</button>
-    ${showLogout ? `<button class="icon-btn" data-act="logout" aria-label="${esc(t("logout"))}">⏻</button>` : ""}
+    <button class="icon-btn" data-act="theme" aria-label="Day/Night">${icon(theme === "dark" ? "sun" : "moon")}</button>
+    ${showLogout ? `<button class="icon-btn" data-act="logout" aria-label="${esc(t("logout"))}">${icon("logout")}</button>` : ""}
   </div></header>`;
 }
 function render() {
@@ -232,14 +260,14 @@ function renderAuth(app) {
   app.innerHTML = `<div class="center-wrap">
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:12px">
       <button class="btn plain small" data-act="lang">${lang === "bn" ? "English" : "বাংলা"}</button>
-      <button class="btn plain small" data-act="theme">${theme === "dark" ? "☀ Day" : "☾ Night"}</button>
+      <button class="btn plain small" data-act="theme">${icon(theme === "dark" ? "sun" : "moon")} ${theme === "dark" ? "Day" : "Night"}</button>
     </div>
     <div class="hero"><div class="logo-mark">M<b>K</b></div>
       <h1>${esc(t("title"))}</h1><p>${esc(t("sub"))} · v${MASTER_VERSION}</p></div>
-    ${isSetup ? `<div class="card"><h2>🔐 ${esc(t("setupTitle"))}</h2>
+    ${isSetup ? `<div class="card"><h2>${icon("lock")} ${esc(t("setupTitle"))}</h2>
       <ol class="setup-steps">${t("setupSteps").map(s => `<li>${esc(s)}</li>`).join("")}</ol>
       <div class="row-btns"><button class="btn ghost" data-act="demo">${esc(t("demoPreview"))}</button></div>
-    </div>` : `<form class="card" id="loginForm"><h2>🔐 ${esc(t("login"))}</h2>
+    </div>` : `<form class="card" id="loginForm"><h2>${icon("lock")} ${esc(t("login"))}</h2>
       <div class="field"><label>${esc(t("password"))}</label>
       <input type="password" id="loginPassword" autocomplete="current-password" required></div>
       <div class="row-btns"><button class="btn" type="submit">${esc(t("loginBtn"))}</button></div>
@@ -305,9 +333,9 @@ function shopCard(s, compact) {
         aria-label="${esc(t("suspendShop"))}"><span class="knob"></span>
         <span class="t-txt">${s.suspended ? "ON" : "OFF"}</span></button></div>
     <div class="row-btns">
-      <button class="btn ghost" data-act="edit-shop" data-id="${esc(s.id)}">✎ ${esc(t("edit"))}</button>
+      <button class="btn ghost" data-act="edit-shop" data-id="${esc(s.id)}">${icon("edit")} ${esc(t("edit"))}</button>
       <button class="btn danger hold" data-hold="delete-shop" data-id="${esc(s.id)}">
-        <span class="fill"></span>🗑 ${esc(t("delete"))}</button>
+        <span class="fill"></span>${icon("trash")} ${esc(t("delete"))}</button>
     </div>`}
   </div>`;
 }
@@ -315,7 +343,7 @@ function requestCard(r) {
   const shop = shopById(r.shopId);
   return `<div class="card">
     <div class="shop-head">
-      <div class="avatar">🔑</div>
+      <div class="avatar">${icon("key")}</div>
       <div style="flex:1;min-width:0">
         <div class="shop-name">${esc(r.role === "admin" ? t("admin") : t("user"))} · ${esc(r.username)}
           ${r.demo ? `<span class="badge demo">${esc(t("demoTag"))}</span>` : ""}</div>
@@ -324,8 +352,8 @@ function requestCard(r) {
       <span class="badge ${r.status === "pending" ? "demo" : r.status === "approved" ? "production" : "rose"}">${esc(t(r.status))}</span>
     </div>
     ${r.status === "pending" ? `<div class="row-btns">
-      <button class="btn" data-act="approve" data-id="${esc(r.id)}">✓ ${esc(t("approve"))}</button>
-      <button class="btn danger" data-act="reject" data-id="${esc(r.id)}">✕ ${esc(t("reject"))}</button>
+      <button class="btn" data-act="approve" data-id="${esc(r.id)}">${icon("check")} ${esc(t("approve"))}</button>
+      <button class="btn danger" data-act="reject" data-id="${esc(r.id)}">${icon("x")} ${esc(t("reject"))}</button>
     </div>` : ""}
   </div>`;
 }
@@ -349,33 +377,33 @@ function renderApp(app) {
       <div class="stat ${c.overdue ? "rose" : "amber"}"><div class="num">${c.dueSoon + c.overdue}</div>
         <div class="lbl">${esc(t("paymentDueSoon"))} · ${c.overdue} ${esc(t("overdue"))}</div></div>
     </div>
-    <div class="card"><h2>💳 ${esc(t("dueList"))}</h2>
+    <div class="card"><h2>${icon("card")} ${esc(t("dueList"))}</h2>
       ${attention.length ? attention.map(s => shopCard(s, true)).join("")
         : `<div class="empty">${esc(t("noDue"))}</div>`}</div>
-    <div class="card"><h2>🔑 ${esc(t("recentRequests"))}</h2>
+    <div class="card"><h2>${icon("key")} ${esc(t("recentRequests"))}</h2>
       ${pending.length ? pending.map(requestCard).join("")
         : `<div class="empty">${esc(t("noRequests"))}</div>`}</div>`;
   } else if (view === "shops") {
     const q = searchQ.trim().toLowerCase();
     const list = (data.shops || []).filter(s => !q ||
       (s.name + " " + s.ownerPhone + " " + s.id + " " + s.siteUrl).toLowerCase().includes(q));
-    body += `<div class="search"><span class="s-ico">🔍</span>
+    body += `<div class="search"><span class="s-ico">${icon("search")}</span>
       <input id="shopSearch" placeholder="${esc(t("searchShop"))}" value="${esc(searchQ)}"></div>
       ${list.length ? list.map(s => shopCard(s)).join("")
         : `<div class="card"><div class="empty">${esc(t("noShops"))}</div></div>`}
-      <button class="fab" data-act="add-shop">＋ ${esc(t("addShop"))}</button>`;
+      <button class="fab" data-act="add-shop">${icon("plus")} ${esc(t("addShop"))}</button>`;
   } else if (view === "requests") {
     const all = data.requests || [];
     body += all.length ? all.map(requestCard).join("")
       : `<div class="card"><div class="empty">${esc(t("noRequests"))}</div></div>`;
   } else {
-    body += `<div class="card"><h2>ℹ️ ${esc(t("about"))}</h2>
+    body += `<div class="card"><h2>${icon("info")} ${esc(t("about"))}</h2>
       <div class="kv">
         <div><div class="k">${esc(t("masterVersion"))}</div><div class="v">${MASTER_VERSION}</div></div>
         <div><div class="k">${esc(t("persistence"))}</div>
           <div class="v">${esc(data.persistent ? t("persistentYes") : t("persistentNo"))}</div></div>
       </div></div>
-    <div class="card"><h2>🔗 ${esc(t("linkGuide"))}</h2>
+    <div class="card"><h2>${icon("link")} ${esc(t("linkGuide"))}</h2>
       <ol class="setup-steps">
         <li>${lang === "bn" ? "এখানে shop add করুন — Admin Unique ID আর shop secret পাবেন (secret একবারই দেখাবে)।"
           : "Add the shop here — you get its Admin Unique ID and shop secret (shown once)."}</li>
@@ -387,17 +415,17 @@ function renderApp(app) {
           : "Redeploy the shop site — Last active updates when its heartbeat arrives."}</li>
       </ol></div>
     <div class="card"><div class="row-btns" style="margin-top:0">
-      <button class="btn ghost" data-act="refresh">↻ ${esc(t("refresh"))}</button>
-      <button class="btn danger" data-act="logout">⏻ ${esc(t("logout"))}</button>
+      <button class="btn ghost" data-act="refresh">${icon("refresh")} ${esc(t("refresh"))}</button>
+      <button class="btn danger" data-act="logout">${icon("logout")} ${esc(t("logout"))}</button>
     </div></div>`;
   }
 
   app.innerHTML = headerHtml(screen !== "demo") + `<div class="wrap">
     <nav class="tabs">
-      ${[["dashboard", "🏠 " + t("dashboard")], ["shops", "🏪 " + t("shops")],
-         ["requests", "🔑 " + t("requests")], ["settings", "⚙ " + t("settings")]]
-        .map(([v, label]) => `<button class="tab ${view === v ? "on" : ""}" data-act="tab" data-view="${v}">
-          ${esc(label)}${v === "requests" && c.pending ? `<span class="n">${c.pending}</span>` : ""}</button>`).join("")}
+      ${[["dashboard", "home", t("dashboard")], ["shops", "store", t("shops")],
+         ["requests", "key", t("requests")], ["settings", "gear", t("settings")]]
+        .map(([v, ic, label]) => `<button class="tab ${view === v ? "on" : ""}" data-act="tab" data-view="${v}">
+          ${icon(ic)} ${esc(label)}${v === "requests" && c.pending ? `<span class="n">${c.pending}</span>` : ""}</button>`).join("")}
     </nav>${body}</div>`;
   const search = document.getElementById("shopSearch");
   if (search) search.addEventListener("input", () => {
@@ -420,7 +448,7 @@ function shopFormSheet(shop) {
   const isEdit = !!shop;
   const s = shop || { name: "", ownerPhone: "", siteUrl: "", status: "demo",
     lastPaymentDate: "", nextPaymentDate: "" };
-  openSheet(`<h2>${isEdit ? "✎ " + esc(t("editShopTitle")) : "🏪 " + esc(t("addShopTitle"))}</h2>
+  openSheet(`<h2>${icon(isEdit ? "edit" : "store")} ${esc(t(isEdit ? "editShopTitle" : "addShopTitle"))}</h2>
     ${isEdit ? `<div class="sub mono">${esc(s.id)}</div>` : ""}
     <form id="shopForm">
       <div class="field"><label>${esc(t("shopName"))} *</label>
@@ -444,7 +472,7 @@ function shopFormSheet(shop) {
       </div>
       ${isEdit ? `<div class="field"><label>${esc(t("rotateSecret"))}</label>
         <div class="sub">${esc(t("rotateHint"))}</div>
-        <div class="row-btns"><button type="button" class="btn plain" id="rotateBtn">🔄 ${esc(t("rotateSecret"))}</button></div></div>` : ""}
+        <div class="row-btns"><button type="button" class="btn plain" id="rotateBtn">${icon("refresh")} ${esc(t("rotateSecret"))}</button></div></div>` : ""}
       <div class="row-btns">
         <button type="button" class="btn plain" data-act="close-sheet">${esc(t("cancel"))}</button>
         <button type="submit" class="btn">${esc(t("save"))}</button>
@@ -485,18 +513,18 @@ function shopFormSheet(shop) {
   });
 }
 function secretSheet(shop, secret) {
-  openSheet(`<h2>🔐 ${esc(t("secretTitle"))}</h2>
+  openSheet(`<h2>${icon("lock")} ${esc(t("secretTitle"))}</h2>
     <div class="sub">${esc(shop.name)} · <span class="mono">${esc(shop.id)}</span></div>
     <div class="secret-box mono">${esc(secret)}</div>
     <p class="sub">${esc(t("secretHint"))}</p>
     <div class="row-btns">
-      <button class="btn ghost" data-copy="${esc(secret)}">⧉ ${esc(t("copy"))}</button>
+      <button class="btn ghost" data-copy="${esc(secret)}">${icon("copy")} ${esc(t("copy"))}</button>
       <button class="btn" data-act="close-sheet">${esc(t("close"))}</button>
     </div>`);
 }
 function approveSheet(reqRow) {
   const shop = shopById(reqRow.shopId);
-  openSheet(`<h2>🔑 ${esc(t("approve"))}</h2>
+  openSheet(`<h2>${icon("key")} ${esc(t("approve"))}</h2>
     <div class="sub">${esc(shop ? shop.name : reqRow.shopId)} ·
       ${esc(reqRow.role === "admin" ? t("admin") : t("user"))} · ${esc(reqRow.username)}</div>
     <form id="approveForm">
@@ -504,7 +532,7 @@ function approveSheet(reqRow) {
         <input id="fTemp" class="mono" autocomplete="off"></div>
       <div class="row-btns">
         <button type="button" class="btn plain" data-act="close-sheet">${esc(t("cancel"))}</button>
-        <button type="submit" class="btn">✓ ${esc(t("approve"))}</button>
+        <button type="submit" class="btn">${icon("check")} ${esc(t("approve"))}</button>
       </div>
     </form>`);
   document.getElementById("approveForm").addEventListener("submit", async e => {
@@ -514,11 +542,11 @@ function approveSheet(reqRow) {
     const out = await mutate("approve-reset",
       { requestId: reqRow.id, temporaryPassword: temp });
     if (out && out.temporaryPassword) {
-      openSheet(`<h2>🔑 ${esc(t("tempTitle"))}</h2>
+      openSheet(`<h2>${icon("key")} ${esc(t("tempTitle"))}</h2>
         <div class="secret-box mono">${esc(out.temporaryPassword)}</div>
         <p class="sub">${esc(t("tempHint"))}</p>
         <div class="row-btns">
-          <button class="btn ghost" data-copy="${esc(out.temporaryPassword)}">⧉ ${esc(t("copy"))}</button>
+          <button class="btn ghost" data-copy="${esc(out.temporaryPassword)}">${icon("copy")} ${esc(t("copy"))}</button>
           <button class="btn" data-act="close-sheet">${esc(t("close"))}</button>
         </div>`);
     }

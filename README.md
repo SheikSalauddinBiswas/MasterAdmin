@@ -37,7 +37,7 @@ password reset request আর command poll আসে — **stock/customer/NID da
    | Env var | কী |
    |---|---|
    | `MASTERADMIN_PASSWORD` | **অবশ্যই** — dashboard login password (নিজের শক্ত password) |
-   | `DATABASE_URL` | Neon Postgres — Storage/Marketplace → Neon → Connect করলে Vercel নিজেই বসিয়ে দেবে। এটা ছাড়া শুধু **demo data** চলবে (restart-এ reset হবে) |
+   | `DATABASE_URL` অথবা `DATABASE_URL_UNPOOLED` | Neon Postgres — Storage/Marketplace → Neon → Connect করলে Vercel নিজেই বসিয়ে দেবে (কখনো শুধু `DATABASE_URL_UNPOOLED` নামে বসে, সেটাও চলবে — যেকোনো একটা থাকলেই হবে)। Database ছাড়াও **login চলবে**, শুধু **demo data** দেখাবে warning banner-সহ (restart-এ reset হবে); setup screen শুধু `MASTERADMIN_PASSWORD` না থাকলেই আসবে |
    | `MASTERADMIN_SESSION_SECRET` | ঐচ্ছিক — session token signing secret (লম্বা random লেখা) |
 
 3. Redeploy করে site খুলে password দিয়ে login করুন।
