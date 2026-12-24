@@ -171,6 +171,7 @@ let data = null;        // dashboard payload
 let searchQ = "";
 let checkResults = {}; // shopId -> last check-shop result
 let checkingShop = "";
+let tabScrollLeft = 0; // preserved across re-renders so slid tab bar stays put
 
 /* Inline SVG line icons (Lucide-style, same as MasterKhata client) —
    no emoji/tofu glyphs anywhere in the UI. */
@@ -434,10 +435,10 @@ function deviceCard(d) {
   const approvedN = (data.devices || []).filter(x => x.shopId === d.shopId &&
     x.role === d.role && x.username === d.username &&
     x.status === "approved").length;
-  const badgeCls = d.status === "pending" ? "demo" : d.status === "approved" ? "production" : "rose";
+  const badgeCls = d.status === "pending" ? "violet blink-badge" : d.status === "approved" ? "production" : "rose";
   return `<div class="card">
     <div class="shop-head">
-      <div class="avatar">${icon("phone")}</div>
+      <div class="avatar violet">${icon("phone")}</div>
       <div style="flex:1;min-width:0">
         <div class="shop-name">${esc(d.role === "admin" ? t("admin") : t("user"))} · ${esc(d.username)}
           ${d.demo ? `<span class="badge demo">${esc(t("demoTag"))}</span>` : ""}</div>
@@ -461,10 +462,10 @@ function deviceCard(d) {
 }
 function backupCard(b) {
   const shop = shopById(b.shopId);
-  const badgeCls = b.status === "pending" ? "demo" : b.status === "approved" ? "production" : "rose";
+  const badgeCls = b.status === "pending" ? "orange blink-badge" : b.status === "approved" ? "production" : "rose";
   return `<div class="card">
     <div class="shop-head">
-      <div class="avatar">${icon("download")}</div>
+      <div class="avatar orange">${icon("download")}</div>
       <div style="flex:1;min-width:0">
         <div class="shop-name">${esc(b.role === "admin" ? t("admin") : t("user"))} · ${esc(b.username)}
           ${b.demo ? `<span class="badge demo">${esc(t("demoTag"))}</span>` : ""}</div>
@@ -485,13 +486,13 @@ function requestCard(r) {
   const shop = shopById(r.shopId);
   return `<div class="card">
     <div class="shop-head">
-      <div class="avatar">${icon("key")}</div>
+      <div class="avatar pink">${icon("key")}</div>
       <div style="flex:1;min-width:0">
         <div class="shop-name">${esc(r.role === "admin" ? t("admin") : t("user"))} · ${esc(r.username)}
           ${r.demo ? `<span class="badge demo">${esc(t("demoTag"))}</span>` : ""}</div>
         <div class="shop-meta">${esc(t("requestFrom"))}: ${esc(shop ? shop.name : r.shopId)} · ${esc(fmtTime(r.createdAt))}</div>
       </div>
-      <span class="badge ${r.status === "pending" ? "demo" : r.status === "approved" ? "production" : "rose"}">${esc(t(r.status))}</span>
+      <span class="badge ${r.status === "pending" ? "pink blink-badge" : r.status === "approved" ? "production" : "rose"}">${esc(t(r.status))}</span>
     </div>
     ${r.status === "pending" ? `<div class="row-btns">
       <button class="btn" data-act="approve" data-id="${esc(r.id)}">${icon("check")} ${esc(t("approve"))}</button>
@@ -511,28 +512,28 @@ function renderApp(app) {
       const n = daysUntil(s.nextPaymentDate); return n !== null && n <= 7;
     }).sort((a, b) => daysUntil(a.nextPaymentDate) - daysUntil(b.nextPaymentDate));
     body += `<div class="grid2">
-      <div class="stat teal"><div class="num">${c.total}</div><div class="lbl">${esc(t("totalShops"))}</div></div>
-      <div class="stat rose"><div class="num">${c.pending}</div><div class="lbl">${esc(t("pendingReset"))}</div></div>
-      <div class="stat rose"><div class="num">${c.pendingDevices}</div><div class="lbl">${esc(t("pendingDevices"))}</div></div>
-      <div class="stat rose"><div class="num">${c.pendingBackup}</div><div class="lbl">${esc(t("pendingBackup"))}</div></div>
-      <div class="stat amber"><div class="num">${c.demo}</div><div class="lbl">Demo</div></div>
-      <div class="stat indigo"><div class="num">${c.testing}</div><div class="lbl">Testing</div></div>
-      <div class="stat green"><div class="num">${c.production}</div><div class="lbl">Production</div></div>
-      <div class="stat ${c.overdue ? "rose" : "amber"}"><div class="num">${c.dueSoon + c.overdue}</div>
+      <div class="stat teal"><div class="stat-ic">${icon("store")}</div><div class="num">${c.total}</div><div class="lbl">${esc(t("totalShops"))}</div></div>
+      <div class="stat pink ${c.pending ? "has-pending" : ""}"><div class="stat-ic">${icon("key")}</div><div class="num">${c.pending}</div><div class="lbl">${esc(t("pendingReset"))}</div></div>
+      <div class="stat violet ${c.pendingDevices ? "has-pending" : ""}"><div class="stat-ic">${icon("phone")}</div><div class="num">${c.pendingDevices}</div><div class="lbl">${esc(t("pendingDevices"))}</div></div>
+      <div class="stat orange ${c.pendingBackup ? "has-pending" : ""}"><div class="stat-ic">${icon("download")}</div><div class="num">${c.pendingBackup}</div><div class="lbl">${esc(t("pendingBackup"))}</div></div>
+      <div class="stat amber"><div class="stat-ic">${icon("info")}</div><div class="num">${c.demo}</div><div class="lbl">Demo</div></div>
+      <div class="stat indigo"><div class="stat-ic">${icon("refresh")}</div><div class="num">${c.testing}</div><div class="lbl">Testing</div></div>
+      <div class="stat green"><div class="stat-ic">${icon("check")}</div><div class="num">${c.production}</div><div class="lbl">Production</div></div>
+      <div class="stat red ${c.overdue ? "has-pending" : ""}"><div class="stat-ic">${icon("card")}</div><div class="num">${c.dueSoon + c.overdue}</div>
         <div class="lbl">${esc(t("paymentDueSoon"))} · ${c.overdue} ${esc(t("overdue"))}</div></div>
     </div>
-    <div class="card"><h2>${icon("card")} ${esc(t("dueList"))}</h2>
+    <div class="card"><h2 class="c-red">${icon("card")} ${esc(t("dueList"))}</h2>
       ${attention.length ? attention.map(s => shopCard(s, true)).join("")
         : `<div class="empty">${esc(t("noDue"))}</div>`}</div>
-    <div class="card"><h2>${icon("phone")} ${esc(t("deviceReqTitle"))}</h2>
+    <div class="card"><h2 class="c-violet">${icon("phone")} ${esc(t("deviceReqTitle"))}</h2>
       ${(data.devices || []).filter(d => d.status === "pending").length
         ? (data.devices || []).filter(d => d.status === "pending").map(deviceCard).join("")
         : `<div class="empty">${esc(t("noDeviceReq"))}</div>`}</div>
-    <div class="card"><h2>${icon("download")} ${esc(t("backupReqTitle"))}</h2>
+    <div class="card"><h2 class="c-orange">${icon("download")} ${esc(t("backupReqTitle"))}</h2>
       ${(data.backupRequests || []).filter(b => b.status === "pending").length
         ? (data.backupRequests || []).filter(b => b.status === "pending").map(backupCard).join("")
         : `<div class="empty">${esc(t("noBackupReq"))}</div>`}</div>
-    <div class="card"><h2>${icon("key")} ${esc(t("recentRequests"))}</h2>
+    <div class="card"><h2 class="c-pink">${icon("key")} ${esc(t("recentRequests"))}</h2>
       ${pending.length ? pending.map(requestCard).join("")
         : `<div class="empty">${esc(t("noRequests"))}</div>`}</div>`;
   } else if (view === "shops") {
@@ -580,15 +581,30 @@ function renderApp(app) {
     </div></div>`;
   }
 
+  const prevTabs = app.querySelector(".tabs");
+  if (prevTabs) tabScrollLeft = prevTabs.scrollLeft;
   app.innerHTML = headerHtml(screen !== "demo") + `<div class="wrap">
     <nav class="tabs">
       ${[["dashboard", "home", t("dashboard")], ["shops", "store", t("shops")],
          ["requests", "key", t("requests")], ["devices", "phone", t("devices")],
          ["backups", "download", t("backups")],
          ["settings", "gear", t("settings")]]
-        .map(([v, ic, label]) => `<button class="tab ${view === v ? "on" : ""}" data-act="tab" data-view="${v}">
+        .map(([v, ic, label]) => `<button class="tab tab-${v} ${view === v ? "on" : ""} ${(v === "requests" && c.pending) || (v === "devices" && c.pendingDevices) || (v === "backups" && c.pendingBackup) ? "has-pending" : ""}" data-act="tab" data-view="${v}" aria-current="${view === v ? "page" : "false"}">
           ${icon(ic)} ${esc(label)}${v === "requests" && c.pending ? `<span class="n">${c.pending}</span>` : ""}${v === "devices" && c.pendingDevices ? `<span class="n">${c.pendingDevices}</span>` : ""}${v === "backups" && c.pendingBackup ? `<span class="n">${c.pendingBackup}</span>` : ""}</button>`).join("")}
     </nav>${body}</div>`;
+  const tabsEl = app.querySelector(".tabs");
+  if (tabsEl) {
+    tabsEl.scrollLeft = tabScrollLeft;
+    tabsEl.addEventListener("scroll", () => { tabScrollLeft = tabsEl.scrollLeft; }, { passive: true });
+    const onTab = tabsEl.querySelector(".tab.on");
+    if (onTab) { // keep selected tab fully visible without jumping to first
+      const left = onTab.offsetLeft, right = left + onTab.offsetWidth;
+      if (left < tabsEl.scrollLeft) tabsEl.scrollLeft = left - 4;
+      else if (right > tabsEl.scrollLeft + tabsEl.clientWidth)
+        tabsEl.scrollLeft = right - tabsEl.clientWidth + 4;
+      tabScrollLeft = tabsEl.scrollLeft;
+    }
+  }
   const search = document.getElementById("shopSearch");
   if (search) search.addEventListener("input", () => {
     searchQ = search.value;

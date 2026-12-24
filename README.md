@@ -138,3 +138,17 @@ issue হয়, shop পরের status poll-এ token পেয়ে auto-se
   server থেকে shop site আর `/api/state?ping=1` ping হয় (কোনো secret
   পাঠানো হয় না) — Link OK/সমস্যা, Server OK/সমস্যা, response time আর
   Last active দেখাবে।
+
+## UI: favicon, tab scroll, distinct colours, pending blink
+
+- Browser tab-এ MasterKhata **MK logo favicon** (data URI embed, binary
+  push limitation-এর জন্য) + apple-touch-icon; PWA manifest icon-ও একই
+  logo।
+- উপরের ছোট menu (tab bar) ডানে-বামে slide করে select করলে scroll
+  position থেকে যায় — শেষের tab select করলেও প্রথমে ফিরে যায় না,
+  selected tab সবসময় দেখা যায়।
+- Dashboard-এর প্রত্যেক stat/tab/request-এর **আলাদা রং**: shop teal,
+  Demo amber, Testing indigo, Production green, payment red,
+  device pending violet, backup orange, reset pink।
+- কোনো request **pending থাকলে** ওই tab/stat-এর icon আর badge
+  **blink** করে, যাতে গুরুত্বটা চোখে পড়ে (reduced-motion-এ বন্ধ)।
