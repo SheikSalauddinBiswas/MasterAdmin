@@ -167,3 +167,13 @@ issue হয়, shop পরের status poll-এ token পেয়ে auto-se
 - Device requests tab-এ **search** আছে (client নাম/ID, device নাম,
   username, status) — search করলে মিলে যাওয়া client-এর group নিজে
   নিজে খুলে যায়।
+
+## MA logo
+
+- Master Admin-এর নিজের **MA logo** (সাদা M, teal A, সোনালি crown,
+  কালো background) — browser tab-এর ছোট favicon, apple-touch-icon,
+  PWA manifest icon, header আর login/setup hero-তে বসানো।
+  আগের MK favicon/mark সরিয়ে দেওয়া হয়েছে।
+- Source: `assets/media-generation-masteradmin-ma-logo-*.webp`;
+  তৈরি PNG: `assets/ma-logo-512/192/180/64/32.png`।
+  Binary push হয় না বলে favicon/manifest/header-এ data URI embed করা।
